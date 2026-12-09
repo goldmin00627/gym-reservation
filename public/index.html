@@ -179,6 +179,9 @@ html,body{min-width:0;width:100%}button,input,textarea,select{touch-action:manip
 
   <!-- ================= 학생 화면 ================= -->
   <main id="viewStudent">
+    <section id="noticeGate" class="hidden mb-3 rounded-[28px] bg-card p-5 sm:p-7"><h2 class="text-[24px] font-bold">체육관 이용 안내</h2><p id="noticeGateText" class="mt-3 whitespace-pre-line text-sub" role="status"></p><p class="mt-2 text-[14px] font-bold">웹앱 기록은 실제 서버에 저장되지만 체육관 이용 승인을 의미하지 않습니다.</p><button id="btnTryApp" type="button" class="mt-4 min-h-12 w-full rounded-xl bg-brand p-3 font-bold text-white">웹앱 사용해보기</button></section>
+    <section id="previewNotice" class="hidden mb-3 rounded-xl bg-brandsoft p-4 text-brand"><strong>체육관 사용 승인 전 · 웹앱 사용 중</strong><p class="mt-1 text-[14px]">실제 예약 시스템입니다. 기록은 기존 서버에 저장되며 체육관 출입 허가는 아닙니다.</p><button id="btnExitPreview" type="button" class="mt-2 rounded-xl bg-card p-3 font-bold">안내 화면으로 돌아가기</button></section>
+    <div id="newsBanner" class="hidden mb-3 rounded-xl bg-brandsoft p-4"></div>
     <!-- 공지사항 -->
     <section class="rounded-[28px] bg-brand p-5 text-white sm:p-7" aria-labelledby="noticeTitle">
       <div class="flex items-center gap-2.5">
@@ -316,7 +319,9 @@ html,body{min-width:0;width:100%}button,input,textarea,select{touch-action:manip
     </form><p id="teamResult" class="mt-4 whitespace-pre-line rounded-xl bg-field p-4 text-[15px] font-semibold" role="status" aria-live="polite">팀 코드를 입력해 주세요.</p>
   </section>
   <section id="rulesPage" class="hidden rounded-[28px] bg-card p-5 sm:p-7" aria-labelledby="rulesTitle"><h2 id="rulesTitle" class="text-[24px] font-bold">체육관 이용 규정</h2><ul id="rulesList" class="mt-4 space-y-3 text-[16px] leading-relaxed"></ul><p class="mt-5 rounded-xl bg-brandsoft p-4 text-[15px] font-semibold text-brand">단체 예약은 대표자 생성 → 팀 코드 공유 → 모든 팀원 동의 → 서버 최종 검사 순서로 확정됩니다. 코드 생성 후 30분 안에 동의해야 합니다. 팀원이 바뀌면 취소 후 다시 팀을 만들어 주세요.</p></section>
-  <div id="navDrawer" class="fixed inset-0 z-[65] hidden bg-black/40" role="dialog" aria-modal="true" aria-label="페이지 메뉴"><aside class="h-full w-[280px] max-w-[85vw] bg-card p-5"><div class="mb-5 flex items-center justify-between"><strong>체육관 예약</strong><button id="btnNavClose" type="button" class="h-11 w-11 rounded-xl bg-field" aria-label="메뉴 닫기">×</button></div><nav class="grid gap-3"><button type="button" data-nav-page="reserve" class="min-h-12 rounded-xl bg-field p-4 text-left font-bold">① 예약 페이지</button><button type="button" data-nav-page="consent" class="min-h-12 rounded-xl bg-field p-4 text-left font-bold">② 단체예약 동의 페이지</button><button type="button" data-nav-page="rules" class="min-h-12 rounded-xl bg-field p-4 text-left font-bold">③ 규정 페이지</button></nav></aside></div>
+  <section id="newsPage" class="hidden rounded-[28px] bg-card p-5 sm:p-7"><h2 class="text-[24px] font-bold">공지사항</h2><div id="newsList" class="mt-4 space-y-4"></div></section>
+  <dialog id="newsDialog" class="w-[min(90vw,520px)] max-h-[85vh] overflow-auto rounded-2xl bg-card p-5 text-ink"><div id="newsDialogBody"></div><button id="newsDismiss" type="button" class="mt-4 min-h-12 w-full rounded-xl bg-brand p-3 font-bold text-white">확인</button></dialog>
+  <div id="navDrawer" class="fixed inset-0 z-[65] hidden bg-black/40" role="dialog" aria-modal="true" aria-label="페이지 메뉴"><aside class="h-full w-[280px] max-w-[85vw] bg-card p-5"><div class="mb-5 flex items-center justify-between"><strong>체육관 예약</strong><button id="btnNavClose" type="button" class="h-11 w-11 rounded-xl bg-field" aria-label="메뉴 닫기">×</button></div><nav class="grid gap-3"><button type="button" data-nav-page="reserve" class="min-h-12 rounded-xl bg-field p-4 text-left font-bold">① 예약 페이지</button><button type="button" data-nav-page="consent" class="min-h-12 rounded-xl bg-field p-4 text-left font-bold">② 단체예약 동의 페이지</button><button type="button" data-nav-page="rules" class="min-h-12 rounded-xl bg-field p-4 text-left font-bold">③ 규정 페이지</button><button type="button" data-nav-page="news" class="min-h-12 rounded-xl bg-field p-4 text-left font-bold">④ 공지</button></nav></aside></div>
 
   <!-- ================= 관리자 화면 ================= -->
   <main id="viewAdmin" class="hidden">
@@ -455,7 +460,7 @@ html,body{min-width:0;width:100%}button,input,textarea,select{touch-action:manip
         </div>
       </div>
       <div class="mt-3 rounded-[28px] bg-card p-5 sm:p-7">
-        <h3 class="text-[17px] font-bold">공지사항</h3>
+        <h3 class="text-[17px] font-bold">기존 이용 수칙 배너</h3>
         <p class="mt-1 text-[13px] leading-relaxed text-mute">작은 바는 두 칸씩 나란히, 긴 바는 한 줄 전체에 여러 줄로 표시됩니다. 최대 10개.</p>
         <div id="noticeRows" class="mt-4 space-y-3"></div>
         <div class="mt-3 grid grid-cols-2 gap-2">
@@ -464,6 +469,7 @@ html,body{min-width:0;width:100%}button,input,textarea,select{touch-action:manip
         </div>
       </div>
       <section class="mt-3 rounded-[28px] bg-card p-5 sm:p-7"><h3 class="text-[17px] font-bold">이용 규정·타이핑 문구 관리</h3><p class="mt-2 text-[14px] text-sub">문구를 수정하거나 삭제하고 새 규정을 추가할 수 있습니다. ‘타이핑 출제’를 켠 문구 중 하나가 랜덤으로 표시됩니다. 최소 1개는 출제해야 합니다. 아래 설정 저장을 눌러 반영하세요.</p><div id="regulationRows" class="mt-4 space-y-3"></div><button id="btnAddRegulation" type="button" class="press mt-3 min-h-12 w-full rounded-xl bg-brandsoft p-3 font-bold text-brand">규정·타이핑 문구 추가</button></section>
+      <section class="mt-3 rounded-[28px] bg-card p-5 sm:p-7"><h3 class="text-[17px] font-bold">전체 공지 및 예약 안내</h3><p id="newsAdminStatus" class="mt-2 font-bold" role="status"></p><label class="block mt-3">제목<input id="newsTitle" class="field" maxlength="100"></label><label class="block mt-3">내용<textarea id="newsText" class="field" rows="5" maxlength="3000"></textarea></label><label class="block mt-3">이미지 (선택)<input id="newsFile" type="file" accept="image/jpeg,image/png,image/webp" class="field"></label><label class="flex gap-2 mt-3"><input id="newsPopup" type="checkbox" checked>접속 시 전체 공지 팝업</label><label class="flex gap-2 mt-3"><input id="newsPause" type="checkbox">예약 안내 화면 활성화 (사용해보기로 실제 앱 이용 가능)</label><button id="btnPublishNews" type="button" class="mt-3 min-h-12 w-full rounded-xl bg-brand p-3 font-bold text-white">공지 등록</button><button id="btnToggleGate" type="button" class="mt-3 min-h-12 w-full rounded-xl bg-field p-3 font-bold">예약 안내 활성화 / 해제</button><div id="newsAdminList" class="mt-4 space-y-3"></div></section>
       <p id="settingsError" class="mt-3 min-h-5 px-1 text-[13px] font-semibold text-bad" aria-live="polite"></p>
       <button type="submit" class="press mt-1 h-14 w-full rounded-2xl bg-brand text-[17px] font-bold text-white">설정 저장</button>
       <button id="btnDemoReset" type="button" class="press mt-3 hidden h-12 w-full rounded-2xl bg-field text-[14px] font-bold text-sub">데모 데이터 처음 상태로 되돌리기</button>
@@ -670,6 +676,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 
 let studentPage = 'reserve';
+let previewAccepted=false;
+const shownNews=new Set(), newsImageCache=new Map();
 function closeNav() { el.navDrawer.classList.add('hidden'); el.btnNav.setAttribute('aria-expanded','false'); el.btnNav.focus(); }
 function navigateStudent(page) {
   if (state.view === 'admin') exitAdmin();
@@ -678,6 +686,9 @@ function navigateStudent(page) {
   el.viewStudent.classList.toggle('hidden',page !== 'reserve');
   el.consentPage.classList.toggle('hidden',page !== 'consent');
   el.rulesPage.classList.toggle('hidden',page !== 'rules');
+  el.newsPage.classList.toggle('hidden',page !== 'news');
+  if(page==='news')paintNewsList();
+  if(page==='consent' && previewBlocked()){studentPage='reserve';el.consentPage.classList.add('hidden');el.viewStudent.classList.remove('hidden');}
   if(page !== 'reserve') stopCamera();
   if(page === 'rules') {
     el.rulesList.replaceChildren();
@@ -698,6 +709,7 @@ const teamPayload=()=>({teamCode:el.teamCode.value.trim().toUpperCase(),school:e
 let teamBusy=false;
 async function submitTeam(consent) {
  if(teamBusy)return;
+ if(consent&&previewBlocked()){el.teamResult.textContent='예약 안내 화면에서 웹앱 사용해보기를 선택하세요.';return;}
  const p=teamPayload();
  if(!/^[A-F0-9]{12}$/.test(p.teamCode)||!/^\d{5}$/.test(p.studentId)||!p.name){el.teamResult.textContent='팀 코드 12자리와 본인 학번 5자리·이름을 확인하세요.';return;}
  if(consent&&(!el.teamAgree.checked||!ruleMatches('consent',el.teamRule.value))){el.retryConsentRule.classList.remove('hidden');el.teamResult.textContent='이용에 동의하고 규정 문장을 정확히 입력하세요.';return;}
@@ -913,6 +925,8 @@ function armButton(btn, armedText, onConfirm) {
    ============================================================ */
 let pendingRequests = 0;
 async function api(payload) {
+  if(previewAccepted)payload={...payload,previewAccepted:true};
+  if(previewBlocked() && ['reserve','teamConsent','updateMembers'].includes(payload.action))throw new Error('안내 화면에서 웹앱 사용해보기를 선택하세요.');
   if (isConnected() && !state.pub.schoolLevels && (payload.school === '고' || (payload.members || []).some(m => m.school === '고'))) throw new Error('고등학교 예약을 사용하려면 관리자가 서버를 새 버전으로 배포해야 합니다.');
   if (isConnected() && BASKET.includes(payload.place) && !state.pub.courtLayouts) throw new Error('농구 반코트를 사용하려면 서버를 새 버전으로 배포해야 합니다.');
   if (isConnected() && ['reserve','teamStatus','teamConsent'].includes(payload.action) && !state.pub.teamConsent) throw new Error('관리자가 Apps Script 서버를 최신 버전으로 배포해야 팀 예약을 이용할 수 있습니다.');
@@ -1543,6 +1557,7 @@ async function fetchPublic() {
     const data = await api({ action: 'public' });
     Object.assign(state.pub, {
       today: data.today,
+      announcementSupport:data.announcementSupport===true,reservationPaused:data.reservationPaused===true,pauseReason:data.pauseReason||'',announcements:data.announcements||[],
       days: data.days || [],
       regulations: data.regulations || DEFAULT_REGULATIONS, randomRules: data.randomRules === true,
       teamConsent: data.teamConsent === true,
@@ -1552,6 +1567,8 @@ async function fetchPublic() {
       restCapacity: Number(data.restCapacity ?? CONFIG.DEFAULT_REST_CAPACITY),
       notices: normNotices(data.notices && data.notices.length ? data.notices : (data.notices ? [] : CONFIG.DEFAULT_NOTICES))
     });
+    if(!state.pub.reservationPaused)previewAccepted=false;
+    paintNews();
     if(!ruleChallenges.reserve)loadRuleChallenge('reserve');
     if(studentPage==='consent'&&!ruleChallenges.consent)loadRuleChallenge('consent');
     if(studentPage==='rules')navigateStudent('rules');
@@ -1559,6 +1576,7 @@ async function fetchPublic() {
     store.set('gym.public', { notices: state.pub.notices });
     renderNotices(state.pub.notices);
   } catch (err) {
+    if(!state.pub.days) {el.noticeGate.classList.remove('hidden');el.noticeGateText.textContent='현재 서버에 연결할 수 없습니다. 다시 연결한 후 실제 웹앱을 사용할 수 있습니다.';el.btnTryApp.textContent='웹앱 연결 다시 확인';}
     el.btnRetryPublic.classList.remove('hidden');
     el.publicLoadMessage.textContent = '예약 현황을 불러오지 못했습니다. ' + err.message;
     el.publicLoadStatus.classList.remove('hidden');
@@ -1585,7 +1603,7 @@ function selectDay(d, keepPlace) {
   const x = dayInfo(d);
   state.pub.date = d;
   state.pub.occupancy = Object.assign(emptyOcc(), (x && x.occupancy) || {});
-  state.pub.bookable = dayState(d) === 'open';
+  state.pub.bookable = dayState(d) === 'open' && !previewBlocked();
   if (special.kind && !special.admin && (changed || !state.pub.bookable)) closeSpecial();
   if (!keepPlace || !state.pub.bookable) state.place = null;
   lockSteps(!state.pub.bookable);
@@ -1786,7 +1804,8 @@ function updateReserve() {
   const placeErr = state.place ? placeError(state.place, typeKo(), list.length, state.pub.occupancy, state.pub.restCapacity) : '';
   const agreed = el.agreePenalty.checked && el.agreePrivacy.checked;
   let hint = '', bad = false;
-  if (!state.pub.date || !state.pub.occupancy) hint = '예약 현황을 불러오는 중입니다.';
+  if (previewBlocked()) hint='이용 안내를 확인하고 웹앱 사용해보기를 선택하세요.';
+  else if (!state.pub.date || !state.pub.occupancy) hint = '예약 현황을 불러오는 중입니다.';
   else if (!state.pub.bookable) hint = '예약할 수 있는 날짜를 고르세요.';
   else if (!state.place) hint = '사용할 코트나 휴식·농구·배구를 선택하세요.';
   else if (placeErr) { hint = placeErr; bad = true; }
@@ -1925,7 +1944,7 @@ async function getStream() {
   throw last;
 }
 async function startCamera() {
-  if (state.stream || state.photo || state.view !== 'student' || el.reserveSteps.disabled) return;
+  if (previewBlocked() || state.stream || state.photo || state.view !== 'student' || el.reserveSteps.disabled) return;
   const blocked = cameraBlockReason();
   if (blocked) { showCamError(blocked); return; }
   hide(el.camError); hide(el.camStart);
@@ -2214,7 +2233,7 @@ el.btnLock.addEventListener('click', () => { state.view === 'admin' ? exitAdmin(
 
 function enterAdmin(pw) {
   state.view = 'admin';
-  el.consentPage.classList.add('hidden'); el.rulesPage.classList.add('hidden');
+  el.consentPage.classList.add('hidden'); el.rulesPage.classList.add('hidden'); el.newsPage.classList.add('hidden');
   state.admin.pw = pw;
   stopCamera();
   const today = seoulNow().date;
@@ -2229,7 +2248,7 @@ function enterAdmin(pw) {
   window.scrollTo({ top: 0 });
 }
 function exitAdmin(msg) {
-  el.consentPage.classList.add('hidden'); el.rulesPage.classList.add('hidden'); studentPage = 'reserve';
+  el.consentPage.classList.add('hidden'); el.rulesPage.classList.add('hidden'); el.newsPage.classList.add('hidden'); studentPage = 'reserve';
   closeSpecial(false);
   closeScreen();
   state.view = 'student';
@@ -2727,6 +2746,7 @@ function fillSettings() {
   const notices = normNotices(d.notices && d.notices.length ? d.notices : (d.notices ? [] : CONFIG.DEFAULT_NOTICES));
   notices.forEach((n) => addNoticeRow(n));
   if (!notices.length) addNoticeRow();
+  paintNewsAdmin();
   el.settingsError.textContent = '';
   el.panelSettings.dataset.loaded = '1';
   el.btnDemoReset.classList.toggle('hidden', isConnected());
@@ -2873,6 +2893,42 @@ el.btnScreen.addEventListener('click', () => {
 el.screenClose.addEventListener('click', closeScreen);
 el.screenFullscreen.addEventListener('click', () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else el.screenBoard.requestFullscreen?.().catch(() => {}); });
 document.addEventListener('keydown', event => { if (event.key === 'Escape') closeScreen(); });
+/* News uses safe DOM text and the same server API as reservations. */
+function previewBlocked(){return state.pub.reservationPaused===true&&!previewAccepted;}
+function newsCard(n,admin=false){
+ const card=document.createElement('article');card.className='rounded-2xl bg-field p-4';
+ const title=document.createElement('h3');title.className='font-bold text-[18px]';title.textContent=n.title;
+ const date=document.createElement('p');date.className='text-mute text-[12px]';date.textContent=n.createdAt;
+ const body=document.createElement('p');body.className='mt-2 whitespace-pre-wrap break-words';body.textContent=n.text;card.append(title,date,body);
+ if(n.hasImage){const btn=document.createElement('button');btn.type='button';btn.className='mt-3 rounded-xl bg-card p-3 font-bold';btn.textContent='첨부 이미지 보기';btn.onclick=async()=>{btn.disabled=true;try{let image=newsImageCache.get(n.id);if(!image){const r=await api({action:'announcementImage',id:n.id});image=r.image;if(!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image))throw Error('이미지를 확인할 수 없습니다.');newsImageCache.set(n.id,image);}const img=document.createElement('img');img.src=image;img.alt=n.title+' 첨부 이미지';img.className='mt-3 w-full rounded-xl object-contain';btn.replaceWith(img);}catch(e){btn.textContent=e.message;btn.disabled=false;}};card.append(btn);}
+ if(admin){const btn=document.createElement('button');btn.type='button';btn.className='mt-3 rounded-xl bg-card p-3 font-bold';btn.textContent=n.popup?'팝업 끄기':'팝업 켜기';btn.onclick=()=>newsAdminAction({action:'setPopup',id:n.id,popup:!n.popup});card.append(btn);}
+ return card;
+}
+function paintNewsList(){const list=state.pub.announcements||[];el.newsList.replaceChildren(...list.map(n=>newsCard(n)));if(!list.length)el.newsList.textContent='등록된 전체 공지가 없습니다.';}
+function paintNews(){
+ const blocked=previewBlocked();
+ el.noticeGate.classList.toggle('hidden',!blocked&&isConnected());
+ el.noticeGateText.textContent=blocked?(state.pub.pauseReason||'체육관 사용 승인 전입니다.'):'실제 서버 연결이 필요합니다.';
+ el.btnTryApp.textContent='웹앱 사용해보기';
+ el.previewNotice.classList.toggle('hidden',!state.pub.reservationPaused||!previewAccepted);
+ el.reserveForm.classList.toggle('hidden',blocked);
+ if(blocked){state.pub.bookable=false;lockSteps(true);el.btnReserve.disabled=true;if(studentPage==='consent')navigateStudent('reserve');}
+ el.btnTeamConsent.disabled=blocked;
+ const list=state.pub.announcements||[];
+ if(studentPage==='news')paintNewsList();
+ el.newsBanner.replaceChildren();el.newsBanner.classList.toggle('hidden',!list.length);
+ if(list.length){const b=document.createElement('button');b.type='button';b.className='w-full text-left font-bold';b.textContent='공지 · '+list[0].title+'  ›';b.onclick=()=>navigateStudent('news');el.newsBanner.append(b);}
+ const popup=list.find(n=>n.popup&&!shownNews.has(n.id));
+ if(popup&&state.view==='student'&&typeof el.newsDialog.showModal==='function'&&!el.newsDialog.open){shownNews.add(popup.id);el.newsDialogBody.replaceChildren(newsCard(popup));el.newsDialog.showModal();}
+}
+el.newsDismiss.onclick=()=>el.newsDialog.close();
+el.btnTryApp.onclick=()=>{if(!isConnected()){el.noticeGateText.textContent='실제 서버 주소를 연결해야 사용할 수 있습니다.';return;}if(!state.pub.days){loadPublic();return;}previewAccepted=true;paintNews();if(state.pub.date)selectDay(state.pub.date,true);if(location.hash)applyTeamLink();};
+el.btnExitPreview.onclick=()=>{previewAccepted=false;paintNews();};
+function paintNewsAdmin(){const d=state.admin.data||{};el.newsAdminStatus.textContent=!d.announcementSupport?'최신 Apps Script 배포 필요':d.reservationPaused?'예약 안내 활성화 · 실제 앱 사용해보기 허용':'정상 운영';el.btnPublishNews.disabled=!d.announcementSupport;el.btnToggleGate.disabled=!d.announcementSupport;el.btnToggleGate.textContent=d.reservationPaused?'예약 안내 해제':'예약 안내 활성화';el.newsAdminList.replaceChildren(...(d.announcements||[]).map(n=>newsCard(n,true)));}
+async function newsAdminAction(p){if(!state.admin.pw)return false;el.btnPublishNews.disabled=true;el.btnToggleGate.disabled=true;try{const r=await api({...p,password:state.admin.pw});Object.assign(state.admin.data,r);Object.assign(state.pub,r);paintNewsAdmin();paintNews();toast('저장했습니다.');return true;}catch(e){el.newsAdminStatus.textContent=e.message;return false;}finally{el.btnPublishNews.disabled=false;el.btnToggleGate.disabled=false;}}
+async function compressNews(file){if(!file)return '';if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)throw Error('10MB 이하 JPEG·PNG·WebP 파일을 선택하세요.');const u=URL.createObjectURL(file);try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('이미지를 읽지 못했습니다.'));img.src=u;});const c=document.createElement('canvas'),ratio=Math.min(1,1000/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*ratio));c.height=Math.max(1,Math.round(img.height*ratio));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);for(const q of [.82,.65,.45,.3]){const data=c.toDataURL('image/jpeg',q);if(data.length<=240000)return data;}throw Error('더 작은 이미지를 선택하세요.');}finally{URL.revokeObjectURL(u);}}
+el.btnPublishNews.onclick=async()=>{el.btnPublishNews.disabled=true;try{const image=await compressNews(el.newsFile.files[0]);if(await newsAdminAction({action:'publishAnnouncement',title:el.newsTitle.value,text:el.newsText.value,image,popup:el.newsPopup.checked,pause:el.newsPause.checked})){el.newsTitle.value='';el.newsText.value='';el.newsFile.value='';el.newsPause.checked=false;}}catch(e){el.newsAdminStatus.textContent=e.message;}finally{el.btnPublishNews.disabled=false;}};
+el.btnToggleGate.onclick=()=>newsAdminAction({action:'setMaintenance',paused:!state.admin.data.reservationPaused,reason:'체육관 사용 승인 전입니다.'});
 applyTeamLink();
 renderMode();
 renderLockButton();

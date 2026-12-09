@@ -117,7 +117,7 @@ function route_(p) {
       ruleChallenge: handleRuleChallenge_, teamStatus: handleTeamStatus_, teamConsent: handleTeamConsent_, public: handlePublic_, checkBan: handleCheckBan_, reserve: handleReserve_,
       lookup: handleLookup_, cancel: handleCancel_, updateMembers: handleUpdateMembers_,
       login: handleLogin_, admin: handleAdmin_, adminCancel: handleAdminCancel_, inspection: handleInspection_,
-      saveSettings: handleSaveSettings_, addBan: handleAddBan_, liftBan: handleLiftBan_, setClosed: handleSetClosed_
+      announcementImage: announcementImage_, publishAnnouncement: publishAnnouncement_, setMaintenance: setMaintenance_, setPopup: setPopup_, saveSettings: handleSaveSettings_, addBan: handleAddBan_, liftBan: handleLiftBan_, setClosed: handleSetClosed_
     };
     const fn = handlers[p && p.action];
     if (!Object.prototype.hasOwnProperty.call(handlers, p && p.action)) throw new Error('알 수 없는 요청입니다.');
@@ -298,7 +298,7 @@ function handlePublic_() {
       occupancy: occupancy_(all.filter(function (r) { return r.date === d; }))
     };
   });
-  return { ok: true, today: week.today, days: days, nextOpen: week.nextOpenLabel, restCapacity: settings.restCapacity, notices: settings.notices, regulations: settings.regulations, teamConsent: true, randomRules: true, schoolLevels: true, adminLockout: true, courtLayouts: true };
+  return { ok: true, today: week.today, days: days, nextOpen: week.nextOpenLabel, restCapacity: settings.restCapacity, notices: settings.notices, regulations: settings.regulations, ...annPublic_(), teamConsent: true, randomRules: true, schoolLevels: true, adminLockout: true, courtLayouts: true };
 }
 
 /* ---------- 학생: 이용 제한 확인 ---------- */
@@ -320,6 +320,7 @@ function checkBans_(members, date) {
 
 /* ---------- 학생: 예약 ---------- */
 function handleReserve_(p) {
+  ensureOpen_(p);
   checkRule_(p.ruleText, p.ruleChallenge, 'reserve');
   const target = String(p.date || '');
   const dErr = dateError_(target, openWeek_(), readClosed_());
@@ -415,6 +416,7 @@ function teamView_(r, who) {
 }
 function handleTeamStatus_(p) { const t = teamMember_(p); return teamView_(t.r, t.who); }
 function handleTeamConsent_(p) {
+  ensureOpen_(p);
   const t = teamMember_(p), r = t.r;
   if (r.status === '예약') return teamView_(r, t.who);
   if (r.status !== '동의 대기') throw new Error('동의 기간이 만료되었거나 취소된 팀입니다.');
@@ -514,6 +516,7 @@ function handleCancel_(p) {
 
 // 단체 인원 수정 (대표 학생은 바꿀 수 없음 — 사진이 대표 얼굴이므로)
 function handleUpdateMembers_(p) {
+  ensureOpen_(p);
   return withLock_(function () {
     const r = findMine_(p);
     if (r.team) throw new Error('팀원이 바뀌면 기존 예약을 취소하고 새 팀을 만들어 다시 동의받아야 합니다.');
@@ -563,7 +566,7 @@ function handleAdmin_(p) {
     return { school: schoolOf_(b.school), id: b.id, studentId: b.studentId, name: b.name, kind: b.kind, start: b.start, end: b.end, days: b.days, reason: b.reason, createdAt: b.createdAt, status: live ? '적용' : (b.status === '해제' ? '해제' : '만료'), liftedAt: b.liftedAt };
   });
   return {
-    ok: true, restCapacity: settings.restCapacity, notices: settings.notices, regulations: settings.regulations,
+    ok: true, restCapacity: settings.restCapacity, notices: settings.notices, regulations: settings.regulations, ...annPublic_(),
     day: { date: date, reservations: day, inspection: inspections[date] || null, closed: closed[date] || null }, week: week,
     bans: bans.filter(function (b) { return b.status === '적용'; }),
     banHistory: bans.filter(function (b) { return b.status !== '적용'; }).reverse().slice(0, 20)
@@ -937,7 +940,7 @@ const FIRESTORE_DATABASE = 'projects/' + FIRESTORE_PROJECT + '/databases/(defaul
 const FIRESTORE_ROOT = 'https://firestore.googleapis.com/v1/' + FIRESTORE_DATABASE;
 const TABLE_COLLECTIONS = {
   '예약': 'reservations', '점검기록': 'inspections',
-  '이용제한': 'bans', '휴관일': 'closures', '설정': 'settings'
+  '이용제한': 'bans', '휴관일': 'closures', '설정': 'settings', '전체공지': 'announcements'
 };
 let storeRequest_ = null;
 
@@ -1016,3 +1019,24 @@ function commitStore_() {
   });
   firestoreRequest_('post', '/documents:commit', { writes: writes });
 }
+
+/* Separate announcement records; preview uses the original reservation handlers and storage. */
+function annState_(){
+ const rows=tableRows_('전체공지'), control=rows[1]||[];
+ const items=rows.slice(2).map(function(r,i){return {id:r[0],title:r[1],text:r[2],createdAt:r[3],popup:r[4]==='1',image:r[5]||'',row:i+3};}).filter(function(n){return n.id;}).reverse();
+ return {paused:control[0]==='paused',reason:control[1]||'',items:items};
+}
+function annPublic_(){const a=annState_();return {announcementSupport:true,reservationPaused:a.paused,pauseReason:a.reason,announcements:a.items.map(function(n){return {id:n.id,title:n.title,text:n.text,createdAt:n.createdAt,popup:n.popup,hasImage:!!n.image};})};}
+function ensureOpen_(p){const a=annState_();if(a.paused&&p.previewAccepted!==true)throw new Error('예약 일시 중단 안내를 확인하고 웹앱 사용해보기를 선택하세요.');}
+function announcementImage_(p){const n=annState_().items.find(function(x){return x.id===String(p.id||'');});if(!n)throw new Error('공지를 찾을 수 없습니다.');return {ok:true,image:n.image};}
+function publishAnnouncement_(p){
+ checkPassword_(p.password);
+ const title=String(p.title||'').trim(), body=String(p.text||'').trim(), image=String(p.image||'');
+ if(!title||title.length>100||!body||body.length>3000)throw new Error('제목 1~100자, 내용 1~3000자를 입력하세요.');
+ if(image&&(image.length>240000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)))throw new Error('공지 이미지 형식 또는 크기를 확인하세요.');
+ writeText_('전체공지',Math.max(3,tableRows_('전체공지').length+1),[Utilities.getUuid(),title,body,stamp_(),p.popup===true?'1':'0',image]);
+ if(p.pause===true)writeText_('전체공지',2,['paused',title]);
+ return {ok:true,...annPublic_()};
+}
+function setMaintenance_(p){checkPassword_(p.password);if(typeof p.paused!=='boolean')throw new Error('중단 여부를 선택하세요.');writeText_('전체공지',2,[p.paused?'paused':'open',p.paused?(String(p.reason||'').trim().slice(0,100)||'체육관 사용 승인 전입니다.'):'']);return {ok:true,...annPublic_()};}
+function setPopup_(p){checkPassword_(p.password);const n=annState_().items.find(function(x){return x.id===String(p.id||'');});if(!n)throw new Error('공지를 찾을 수 없습니다.');patchRow_('전체공지',n.row,4,[p.popup===true?'1':'0']);return {ok:true,...annPublic_()};}

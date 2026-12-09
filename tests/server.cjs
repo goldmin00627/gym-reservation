@@ -346,3 +346,21 @@ assert.deepEqual(JSON.parse(JSON.stringify(raw({action:'public'}).regulations)),
 const expiredParts=editedChallenge.token.split('.');expiredParts[2]='1';
 assert.equal(raw({...challenged,ruleText:editedChallenge.text,ruleChallenge:expiredParts.join('.')}).ok,false);
 console.log('PASS 4 exact supplied typing rules +25 guides, authenticated CRUD, minimum one challenge, shared persistence, signed/scope/expiry checks, exact whitespace and changed-rule invalidation');
+
+// Announcement history, server-side notice acknowledgement, same live storage.
+props.delete('ADMIN_LOGIN_STATE');
+const annPw={password:'test-only-secret'};
+const originalRules=raw({action:'public'}).regulations;
+const ann=raw({action:'publishAnnouncement',...annPw,title:'승인 전 안내',text:'실제 웹앱 사용',popup:true,pause:true,image:'data:image/jpeg;base64,YQ=='});
+assert.equal(ann.ok,true,ann.error);assert.equal(ann.reservationPaused,true);
+assert.equal(ann.announcements[0].title,'승인 전 안내');assert.equal(ann.announcements[0].image,undefined);
+assert.equal(raw({action:'announcementImage',id:ann.announcements[0].id}).image,'data:image/jpeg;base64,YQ==');
+assert.match(raw({action:'reserve'}).error,/사용해보기/);
+assert.match(raw({action:'teamConsent'}).error,/사용해보기/);
+assert.match(raw({action:'reserve',previewAccepted:true}).error,/규정/);
+assert.equal(raw({action:'setPopup',...annPw,id:ann.announcements[0].id,popup:false}).announcements[0].popup,false);
+assert.equal(raw({action:'setMaintenance',...annPw,paused:false}).reservationPaused,false);
+assert.equal(raw({action:'public'}).announcements.length,1);
+assert.deepEqual(raw({action:'public'}).regulations,originalRules);
+assert.equal(raw({action:'publishAnnouncement',password:'wrong',title:'X',text:'Y'}).ok,false);
+console.log('PASS announcement history, image, authentication, acknowledgment guard, existing settings');
