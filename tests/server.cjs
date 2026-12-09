@@ -28,6 +28,7 @@ function context(autoConfirm = true) {
       getFileById: () => ({setTrashed() {uploads--;}})
     },
     Utilities: {
+      computeHmacSha256Signature:(body,key)=>Array.from(require('node:crypto').createHmac('sha256',key).update(body).digest()),
       sleep() {}, getUuid: () => String(++uuidSequence).padStart(5, '0') + '000-0123-4567-89ab-012345678901',
       base64Decode: s => Array.from(Buffer.from(s, 'base64')), newBlob: bytes => bytes,
       formatDate(d, timezone, pattern) {
@@ -55,13 +56,18 @@ function context(autoConfirm = true) {
   });
   vm.runInContext(source,c);
   // Legacy capacity tests now execute the complete team-consent protocol.
-  if (autoConfirm) {
-    const raw = c.route_;
+  {
+    const raw = c.route_; c.routeRaw = raw;
     c.route_ = payload => {
+      if (['reserve','teamConsent'].includes(payload.action) && payload.ruleText === '예약한 장소만 이용하겠습니다.' && !payload.ruleChallenge) {
+        const challenge = raw({action:'ruleChallenge',scope:payload.action==='reserve'?'reserve':'consent'});
+        payload={...payload,ruleText:challenge.text,ruleChallenge:challenge.token};
+      }
       const result = raw(payload);
-      if (payload.action === 'reserve' && result.ok && result.reservation.status === '동의 대기') {
+      if (autoConfirm && payload.action === 'reserve' && result.ok && result.reservation.status === '동의 대기') {
         for (const member of payload.members.slice(1)) {
-          const consent = raw({action:'teamConsent',teamCode:result.reservation.teamCode,school:member.school,studentId:member.id,name:member.name,agreePrivacy:true,agreePenalty:true,ruleText:'예약한 장소만 이용하겠습니다.'});
+          const challenge=raw({action:'ruleChallenge',scope:'consent'});
+          const consent = raw({ruleChallenge:challenge.token,action:'teamConsent',teamCode:result.reservation.teamCode,school:member.school,studentId:member.id,name:member.name,agreePrivacy:true,agreePenalty:true,ruleText:challenge.text});
           if (!consent.ok) return consent;
         }
         result.reservation.status='예약';result.reservation.approvedCount=payload.members.length;
@@ -257,7 +263,7 @@ const beforePublic=JSON.stringify(Array.from(documents));
 assert.equal(busy.route_({action:'public'}).ok,true);
 assert.equal(waits,0);assert.equal(releases,0);
 assert.equal(JSON.stringify(Array.from(documents)),beforePublic,'public cannot persist data');
-assert.equal(busy.route_(request).ok,false);assert.equal(waits,1);assert.equal(releases,0,'never release a lock that was not acquired');
+assert.equal(busy.routeRaw(request).ok,false);assert.equal(waits,1);assert.equal(releases,0,'never release a lock that was not acquired');
 const authOnly=context();let fetches=0;
 authOnly.UrlFetchApp.fetch=()=>{fetches++;throw new Error('Firestore temporarily offline');};
 assert.equal(authOnly.route_({action:'login',password:'test-only-secret'}).ok,true);
@@ -310,3 +316,33 @@ rejectCommit=false;
 let atomicView=memberClient.route_({...atomicConsent,action:'teamStatus'});assert.equal(atomicView.team.status,'동의 대기');assert.equal(atomicView.team.approvedCount,1,'failed final commit cannot persist consent or booking separately');
 assert.equal(memberClient.route_(atomicConsent).team.status,'예약');
 console.log('PASS failed final team commit rolls back status and consent together; retry confirms atomically');
+// Rule challenges are selected from the managed pool and cryptographically checked.
+const raw=creator.routeRaw;
+const managed=raw({action:'public'}).regulations;
+assert.equal(managed.length,29);assert.equal(managed.filter(r=>r.typing).length,4);
+const challenge=raw({action:'ruleChallenge',scope:'reserve'});assert.equal(challenge.ok,true);
+assert.ok(managed.some(r=>r.typing&&r.text===challenge.text));
+const challengeMember=[{school:'중',id:'35401',name:'문항검증'}];
+const challenged={...request,place:'코트 5',members:challengeMember,ruleText:challenge.text,ruleChallenge:challenge.token};
+assert.equal(raw({...challenged,ruleChallenge:''}).ok,false);
+assert.equal(raw({...challenged,ruleText:challenge.text+' '}).ok,false,'spaces must match exactly');
+assert.equal(raw({...challenged,ruleChallenge:challenge.token.slice(0,-1)+(challenge.token.endsWith('a')?'b':'a')}).ok,false);
+const consentChallenge=raw({action:'ruleChallenge',scope:'consent'});
+assert.equal(raw({...challenged,ruleText:consentChallenge.text,ruleChallenge:consentChallenge.token}).ok,false,'scope cannot be substituted');
+assert.equal(raw(challenged).ok,true);
+const beforeRules=clone(Array.from(documents));
+assert.equal(raw({action:'saveSettings',password:'bad',restCapacity:30,notices:[],regulations:managed}).ok,false);
+assert.deepEqual(Array.from(documents),beforeRules);
+props.delete('ADMIN_LOGIN_STATE');
+assert.equal(raw({action:'saveSettings',password:'test-only-secret',restCapacity:30,notices:[],regulations:[]}).ok,false);
+assert.equal(raw({action:'saveSettings',password:'test-only-secret',restCapacity:30,notices:[],regulations:managed.map(r=>({...r,typing:false}))}).ok,false);
+const customRules=[{id:'custom1',text:'관리자 수정 타이핑 문구입니다.',typing:true},{id:'guide1',text:'안내 규정입니다.',typing:false}];
+assert.equal(raw({action:'saveSettings',password:'test-only-secret',restCapacity:30,notices:[],regulations:customRules}).ok,true);
+assert.deepEqual(JSON.parse(JSON.stringify(memberClient.route_({action:'public'}).regulations)),customRules);
+const editedChallenge=raw({action:'ruleChallenge',scope:'reserve'});assert.equal(editedChallenge.text,customRules[0].text);
+assert.equal(raw({...challenged,members:[{id:'35402',name:'옛문구'}]}).ok,false,'edited/deleted rules invalidate outstanding old challenges');
+assert.equal(raw({action:'saveSettings',password:'test-only-secret',restCapacity:30,notices:[]}).ok,true);
+assert.deepEqual(JSON.parse(JSON.stringify(raw({action:'public'}).regulations)),customRules,'older settings writes preserve managed rules');
+const expiredParts=editedChallenge.token.split('.');expiredParts[2]='1';
+assert.equal(raw({...challenged,ruleText:editedChallenge.text,ruleChallenge:expiredParts.join('.')}).ok,false);
+console.log('PASS 4 exact supplied typing rules +25 guides, authenticated CRUD, minimum one challenge, shared persistence, signed/scope/expiry checks, exact whitespace and changed-rule invalidation');

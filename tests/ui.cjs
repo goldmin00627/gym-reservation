@@ -7,7 +7,7 @@ let now=Date.now();
 function page(storage={}) {
   return new JSDOM(html,{url:'https://gym.test/',runScripts:'dangerously',virtualConsole:vc,beforeParse(w){
     w.eval(fs.readFileSync(path.join(__dirname,'../public/board-media.js'),'utf8'));
-    w.tailwind={}; w.scrollTo=()=>{}; w.Date.now=()=>now;
+    w.requestAnimationFrame=fn=>{fn();return 0}; w.tailwind={}; w.scrollTo=()=>{}; w.Date.now=()=>now;
     Object.entries(storage).forEach(([k,v])=>w.localStorage.setItem(k,v));
     w.setTimeout=(fn)=>0; w.clearTimeout=()=>{}; w.setInterval=()=>0;
   }});
@@ -222,16 +222,37 @@ $('#btnNav').click();assert.equal($('#navDrawer').classList.contains('hidden'),f
 $('[data-nav-page="consent"]').click();assert.equal($('#consentPage').classList.contains('hidden'),false);assert.equal($('#viewStudent').classList.contains('hidden'),true);
 $('#teamCode').value='ABCDEF123456';$('#teamStudentId').value='30101';$('#teamName').value='가상학생';
 $('#teamForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));assert.match($('#teamResult').textContent,/규정 문장/);
-$('#teamAgree').checked=true;$('#teamRule').value='예약한 장소만 이용하겠습니다.';
+w.eval("ruleChallenges.consent={text:'예약한 장소만 이용하겠습니다.',token:'fixture',expiresAt:Date.now()+600000}");$('#teamAgree').checked=true;$('#teamRule').disabled=false;$('#teamRule').value='예약한 장소만 이용하겠습니다.';
 $('#teamForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,0));
 assert.match($('#teamResult').textContent,/예약 · 동의 2\/2명/);
-$('#btnNav').click();$('[data-nav-page="rules"]').click();assert.equal($('#rulesPage').classList.contains('hidden'),false);assert.match($('#rulesList').textContent,/예약한 장소만 이용하겠습니다/);
+$('#btnNav').click();$('[data-nav-page="rules"]').click();assert.equal($('#rulesPage').classList.contains('hidden'),false);assert.match($('#rulesList').textContent,/실내화/);
 $('#btnNav').click();$('#btnNavClose').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert.equal($('#navDrawer').classList.contains('hidden'),true);
 w.eval("navigateStudent('reserve');state.pub.bookable=true;state.pub.date='2026-11-23';state.pub.occupancy=emptyOcc();state.type='single';state.place=REST;state.members=[{school:'중',id:'30101',name:'가상학생',ban:''}];state.photo='data:image/jpeg;base64,AA';renderMembers();");
 $('#agreePenalty').checked=true;$('#agreePrivacy').checked=true;$('#reserveRule').value='';w.eval('updateReserve()');assert.equal($('#btnReserve').disabled,true);
-$('#reserveRule').value='예약한 장소만 이용하겠습니다.';$('#reserveRule').dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal($('#btnReserve').disabled,false);
+w.eval("ruleChallenges.reserve={text:'예약한 장소만 이용하겠습니다.',token:'fixture',expiresAt:Date.now()+600000}");$('#reserveRule').value='예약한 장소만 이용하겠습니다.';$('#reserveRule').dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal($('#btnReserve').disabled,false);
 w.eval("showDone({place:'코트 1',date:'2026-11-23',type:'단체',members:state.members,status:'동의 대기',code:'01',teamCode:'ABCDEF123456',approvedCount:1},null)");assert.match($('#doneTitle').textContent,/동의 대기/);assert.match($('#doneTeam').textContent,/ABCDEF123456/);
 console.log('PASS menu routes/escape, rules page, consent validation/result, final typed-rule gating and pending-team confirmation copy');
+
+// Native share, cancellation, clipboard fallback, hash route and managed rule editor.
+let shared=null,copied=null;
+Object.defineProperty(w.navigator,'share',{configurable:true,value:async data=>{shared=data}});
+Object.defineProperty(w.navigator,'clipboard',{configurable:true,value:{writeText:async text=>{copied=text}}});
+$('#btnShareTeam').click();await new Promise(r=>setTimeout(r,0));
+assert.match(shared.text,/ABCDEF123456/);assert.match(shared.url,/#team=ABCDEF123456$/);assert.doesNotMatch(shared.text,/30101|가상학생/);
+$('#btnCopyTeam').click();await new Promise(r=>setTimeout(r,0));assert.match(copied,/#team=ABCDEF123456/);
+const oldCopied=copied;
+Object.defineProperty(w.navigator,'share',{configurable:true,value:async()=>{throw new w.DOMException('Canceled','AbortError')}});
+$('#btnShareTeam').click();await new Promise(r=>setTimeout(r,0));assert.equal(copied,oldCopied);
+Object.defineProperty(w.navigator,'share',{configurable:true,value:undefined});$('#btnShareTeam').click();await new Promise(r=>setTimeout(r,0));assert.equal($('#teamShareText').classList.contains('hidden'),false);
+w.eval("api=async p=>({ok:true,text:'서버 출제 문구입니다.',token:'signed-fixture',expiresAt:Date.now()+600000})");
+await w.eval("loadRuleChallenge('consent')");assert.equal($('#teamForm .rule-copy').textContent,'서버 출제 문구입니다.');assert.equal($('#teamRule').disabled,false);
+assert.equal(w.eval("ruleMatches('consent','다른 문구')"),false);
+w.location.hash='#team=abcdef123456';w.eval('applyTeamLink()');assert.equal($('#teamCode').value,'ABCDEF123456');assert.equal($('#consentPage').classList.contains('hidden'),false);
+w.eval("state.admin.data={restCapacity:30,notices:[],regulations:[{id:'t1',text:'편집할 규정',typing:true},{id:'t2',text:'삭제할 규정',typing:false}]};fillSettings()");
+assert.equal($('#regulationRows').children.length,2);$('#regulationRows textarea').value='수정된 규정';$('#regulationRows').children[1].querySelector('button').click();assert.equal($('#regulationRows').children.length,1);
+$('#btnAddRegulation').click();assert.equal($('#regulationRows').children.length,2);
+assert.equal($('#regulationRows input').checked,true);
+console.log('PASS native-share payload privacy/cancel/fallback, deep link prefill, server-issued prompt and editable typing-rule rows');
 
 dom.window.close();reloaded.window.close();
 console.log('PASS DOM initialization, school toggle/defaults, court conflict UI, exact copy, three-attempt warning, countdown, persisted reload, expiry, screen privacy and escaped names');

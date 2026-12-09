@@ -23,7 +23,7 @@ const CONFIG = {
   SHEET_CLOSED: '휴관일',
   SHEET_SETTINGS: '설정'
 };
-const RULE_TEXT = '예약한 장소만 이용하겠습니다.';
+const DEFAULT_REGULATIONS = [{"id": "R01", "text": "실내화 착용 필수입니다. 외부 신발은 입구 신발장에 둡니다.", "typing": true}, {"id": "R02", "text": "음식물,음료 반입 금지 인 것을 알고 있습니다.", "typing": true}, {"id": "R03", "text": "공용 교구 사용 하지 않겠습니다.", "typing": true}, {"id": "R04", "text": "다음 수업에 방해되지 않게 정리하고 나가겠습니다.", "typing": true}, {"id": "R05", "text": "예약한 코트와 정해진 이용 시간만 이용합니다.", "typing": false}, {"id": "R06", "text": "다른 팀이 예약한 코트에 허락 없이 들어가지 않습니다.", "typing": false}, {"id": "R07", "text": "운동 전 주변에 사람이 있는지 확인하고 공을 던집니다.", "typing": false}, {"id": "R08", "text": "다른 사람을 향해 공을 세게 던지거나 발로 차지 않습니다.", "typing": false}, {"id": "R09", "text": "농구대·골대·네트에 매달리지 않습니다.", "typing": false}, {"id": "R10", "text": "무대·난간·창틀에 올라가지 않습니다.", "typing": false}, {"id": "R11", "text": "체육관 안에서 밀치기·몸싸움·장난을 하지 않습니다.", "typing": false}, {"id": "R12", "text": "바닥이 젖었거나 미끄러우면 즉시 이용을 멈추고 관리자에게 알립니다.", "typing": false}, {"id": "R13", "text": "시설이나 교구가 파손되면 숨기지 않고 즉시 알립니다.", "typing": false}, {"id": "R14", "text": "다친 학생이 생기면 운동을 멈추고 가까운 선생님께 알립니다.", "typing": false}, {"id": "R15", "text": "출입문과 비상구 앞에 가방이나 물건을 놓지 않습니다.", "typing": false}, {"id": "R16", "text": "화재경보기·소화기·비상 설비를 장난으로 만지지 않습니다.", "typing": false}, {"id": "R17", "text": "전기 콘센트·조명·방송 장비를 허락 없이 조작하지 않습니다.", "typing": false}, {"id": "R18", "text": "허락 없이 창고나 교구 보관함을 열지 않습니다.", "typing": false}, {"id": "R19", "text": "코트 선을 훼손하거나 바닥·벽에 낙서하지 않습니다.", "typing": false}, {"id": "R20", "text": "날카로운 물건이나 바닥을 손상시키는 신발을 사용하지 않습니다.", "typing": false}, {"id": "R21", "text": "침을 뱉거나 쓰레기를 바닥에 버리지 않습니다.", "typing": false}, {"id": "R22", "text": "물은 지정된 곳에서 마시고 흘렸다면 즉시 닦습니다.", "typing": false}, {"id": "R23", "text": "다른 사람의 소지품을 허락 없이 사용하거나 가져가지 않습니다.", "typing": false}, {"id": "R24", "text": "타인의 얼굴을 동의 없이 촬영하거나 영상을 공유하지 않습니다.", "typing": false}, {"id": "R25", "text": "욕설·비하·위협적인 말로 다른 이용자를 불편하게 하지 않습니다.", "typing": false}, {"id": "R26", "text": "선생님이나 관리자의 안전·퇴장 안내에 즉시 따릅니다.", "typing": false}, {"id": "R27", "text": "다른 학생의 학번·이름으로 예약하거나 동의하지 않습니다.", "typing": false}, {"id": "R28", "text": "이용하지 못하게 되면 예약을 취소해 다른 학생이 이용할 수 있게 합니다.", "typing": false}, {"id": "R29", "text": "마지막 이용자는 주변 쓰레기와 개인 물건을 확인하고 질서 있게 퇴장합니다.", "typing": false}];
 const TEAM_TTL_MS = 30 * 60 * 1000;
 const CLOSED_REASON = '체육관 개방하지 않음';
 
@@ -114,7 +114,7 @@ function route_(p) {
     const publicRead = p && p.action === 'public';
     if (!publicRead) { lock.waitLock(30000); lockHeld = true; }
     const handlers = {
-      teamStatus: handleTeamStatus_, teamConsent: handleTeamConsent_, public: handlePublic_, checkBan: handleCheckBan_, reserve: handleReserve_,
+      ruleChallenge: handleRuleChallenge_, teamStatus: handleTeamStatus_, teamConsent: handleTeamConsent_, public: handlePublic_, checkBan: handleCheckBan_, reserve: handleReserve_,
       lookup: handleLookup_, cancel: handleCancel_, updateMembers: handleUpdateMembers_,
       login: handleLogin_, admin: handleAdmin_, adminCancel: handleAdminCancel_, inspection: handleInspection_,
       saveSettings: handleSaveSettings_, addBan: handleAddBan_, liftBan: handleLiftBan_, setClosed: handleSetClosed_
@@ -298,7 +298,7 @@ function handlePublic_() {
       occupancy: occupancy_(all.filter(function (r) { return r.date === d; }))
     };
   });
-  return { ok: true, today: week.today, days: days, nextOpen: week.nextOpenLabel, restCapacity: settings.restCapacity, notices: settings.notices, teamConsent: true, ruleText: RULE_TEXT, schoolLevels: true, adminLockout: true, courtLayouts: true };
+  return { ok: true, today: week.today, days: days, nextOpen: week.nextOpenLabel, restCapacity: settings.restCapacity, notices: settings.notices, regulations: settings.regulations, teamConsent: true, randomRules: true, schoolLevels: true, adminLockout: true, courtLayouts: true };
 }
 
 /* ---------- 학생: 이용 제한 확인 ---------- */
@@ -320,7 +320,7 @@ function checkBans_(members, date) {
 
 /* ---------- 학생: 예약 ---------- */
 function handleReserve_(p) {
-  checkRule_(p.ruleText);
+  checkRule_(p.ruleText, p.ruleChallenge, 'reserve');
   const target = String(p.date || '');
   const dErr = dateError_(target, openWeek_(), readClosed_());
   if (dErr) throw new Error(dErr);
@@ -364,9 +364,43 @@ function handleReserve_(p) {
   }
 }
 
-function checkRule_(text) {
-  if (String(text || '').trim() !== RULE_TEXT) throw new Error('이용 규정을 정확히 입력하세요: ' + RULE_TEXT);
+function ruleSignature_(body) {
+  const props = PropertiesService.getScriptProperties();
+  let key = props.getProperty('RULE_CHALLENGE_SECRET');
+  if (!key) { key = Utilities.getUuid() + Utilities.getUuid(); props.setProperty('RULE_CHALLENGE_SECRET', key); }
+  return Utilities.computeHmacSha256Signature(body, key).map(function(n) { return ('0' + ((n + 256) % 256).toString(16)).slice(-2); }).join('');
 }
+function handleRuleChallenge_(p) {
+  const scope = p.scope === 'consent' ? 'consent' : 'reserve';
+  const pool = readSettings_().regulations.filter(function(r) { return r.typing; });
+  if (!pool.length) throw new Error('타이핑 문구가 설정되지 않았습니다. 관리자에게 문의하세요.');
+  const rule = pool[Math.floor(Math.random() * pool.length)];
+  const expiresAt = Date.now() + 30 * 60000;
+  const body = [scope, rule.id, expiresAt, Utilities.getUuid().replace(/-/g,'')].join('.');
+  return {ok:true, text:rule.text, expiresAt:expiresAt, token:body + '.' + ruleSignature_(body + '.' + rule.text)};
+}
+function checkRule_(text, token, scope) {
+  const parts = String(token || '').split('.');
+  const expired = Number(parts[2]);
+  if (parts.length !== 5 || parts[0] !== scope || !Number.isFinite(expired) || expired <= Date.now() || expired > Date.now() + 30 * 60000 + 1000) throw new Error('규정 문항이 만료되었거나 올바르지 않습니다. 새 문항을 불러오세요.');
+  const rule = readSettings_().regulations.find(function(r) { return r.id === parts[1] && r.typing; });
+  if (!rule || String(text || '') !== rule.text || parts[4] !== ruleSignature_(parts.slice(0,4).join('.') + '.' + rule.text)) throw new Error('화면의 규정 문구를 띄어쓰기와 문장부호까지 정확히 입력하세요. 문구가 변경되면 새로 불러오세요.');
+}
+function normRegulations_(list) {
+  if (!Array.isArray(list) || list.length > 80) throw new Error('규정은 최대 80개까지 저장할 수 있습니다.');
+  const ids = {};
+  const rules = list.map(function(r) {
+    if (!r || typeof r !== 'object') throw new Error('규정 데이터 형식을 확인하세요.');
+    const text = String(r.text || '').trim();
+    if (!text || text.length > 300 || /[\r\n]/.test(text)) throw new Error('규정 문구는 줄바꿈 없이 1~300자로 입력하세요.');
+    const id = /^[A-Za-z0-9_-]{1,40}$/.test(String(r.id || '')) ? String(r.id) : Utilities.getUuid();
+    if (ids[id]) throw new Error('규정 식별자가 중복되었습니다.'); ids[id] = true;
+    return {id:id, text:text, typing:r.typing === true};
+  });
+  if (!rules.some(function(r) { return r.typing; })) throw new Error('타이핑 출제 문구를 최소 1개 남겨 주세요.');
+  return rules;
+}
+
 function studentIdentity_(m) { return schoolOf_(m.school) + ':' + m.id; }
 function teamMember_(p) {
   const code = String(p.teamCode || '').trim().toUpperCase();
@@ -384,7 +418,7 @@ function handleTeamConsent_(p) {
   const t = teamMember_(p), r = t.r;
   if (r.status === '예약') return teamView_(r, t.who);
   if (r.status !== '동의 대기') throw new Error('동의 기간이 만료되었거나 취소된 팀입니다.');
-  checkRule_(p.ruleText);
+  checkRule_(p.ruleText, p.ruleChallenge, 'consent');
   if (p.agreePrivacy !== true || p.agreePenalty !== true) throw new Error('이용 규정과 개인정보 동의가 필요합니다.');
   const error = dateError_(r.date, openWeek_(), readClosed_()); if (error) throw new Error(error);
   checkBans_(r.members, r.date);
@@ -529,7 +563,7 @@ function handleAdmin_(p) {
     return { school: schoolOf_(b.school), id: b.id, studentId: b.studentId, name: b.name, kind: b.kind, start: b.start, end: b.end, days: b.days, reason: b.reason, createdAt: b.createdAt, status: live ? '적용' : (b.status === '해제' ? '해제' : '만료'), liftedAt: b.liftedAt };
   });
   return {
-    ok: true, restCapacity: settings.restCapacity, notices: settings.notices,
+    ok: true, restCapacity: settings.restCapacity, notices: settings.notices, regulations: settings.regulations,
     day: { date: date, reservations: day, inspection: inspections[date] || null, closed: closed[date] || null }, week: week,
     bans: bans.filter(function (b) { return b.status === '적용'; }),
     banHistory: bans.filter(function (b) { return b.status !== '적용'; }).reverse().slice(0, 20)
@@ -629,8 +663,9 @@ function handleSaveSettings_(p) {
   const cap = Math.round(Number(p.restCapacity));
   if (!(cap >= 0 && cap <= 300)) throw new Error('휴식 최대 인원은 0~300명 사이로 입력하세요.');
   const notices = normNotices_(p.notices);
-  withLock_(function () { writeSettings_(notices, cap); });
-  return { ok: true, settings: { notices: notices, restCapacity: cap } };
+  const regulations = p.regulations === undefined ? readSettings_().regulations : normRegulations_(p.regulations);
+  withLock_(function () { writeSettings_(notices, cap, regulations); });
+  return { ok: true, settings: { notices: notices, restCapacity: cap, regulations: regulations } };
 }
 
 /* ---------- 관리자: 이용 제한 ---------- */
@@ -770,23 +805,26 @@ function readInspections_() {
 
 function readSettings_() {
   const sh = sheet_(CONFIG.SHEET_SETTINGS);
-  if (tableRows_(sh).length < 2) return { notices: normNotices_(DEFAULT_NOTICES), restCapacity: CONFIG.DEFAULT_REST_CAPACITY };
+  if (tableRows_(sh).length < 2) return { notices: normNotices_(DEFAULT_NOTICES), restCapacity: CONFIG.DEFAULT_REST_CAPACITY, regulations: DEFAULT_REGULATIONS };
   const rows = tableRows_(sh).slice(1);
-  const notices = [];
+  const notices = [], regulations = [];
   let restCapacity = CONFIG.DEFAULT_REST_CAPACITY;
   rows.forEach(function (r) {
     const type = cellText_(r[0]), text = cellText_(r[1]), size = cellText_(r[2]);
     if (type === '휴식정원') { const n = Math.round(Number(text)); if (n >= 0) restCapacity = n; return; }
+    if (type === '규정') { try { regulations.push(JSON.parse(text)); } catch(e) {} return; }
     if (type === '정원') return; // 이전 버전 설정은 무시
     if (text && (type === '공지' || type === '')) notices.push({ size: (size === '긴 바' || size === 'long') ? 'long' : 'short', text: text });
   });
-  return { notices: normNotices_(notices), restCapacity: restCapacity };
+  return { notices: normNotices_(notices), restCapacity: restCapacity, regulations: regulations.length ? regulations : DEFAULT_REGULATIONS };
 }
 
-function writeSettings_(notices, restCapacity) {
+function writeSettings_(notices, restCapacity, regulations) {
+  regulations = regulations || readSettings_().regulations;
   const name = CONFIG.SHEET_SETTINGS;
   const rows = [['휴식정원', String(restCapacity), '휴식 최대 인원']]
-    .concat(notices.map(function (n) { return ['공지', safe_(n.text), SIZE_LABEL[n.size]]; }));
+    .concat(notices.map(function (n) { return ['공지', safe_(n.text), SIZE_LABEL[n.size]]; }))
+    .concat(regulations.map(function(r) { return ['규정', JSON.stringify(r), '']; }));
   const previous = tableRows_(name).length;
   rows.forEach(function (row, i) { writeText_(name, i + 2, row); });
   for (let row = rows.length + 2; row <= previous; row++) writeText_(name, row, ['', '', '']);
