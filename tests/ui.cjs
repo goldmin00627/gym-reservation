@@ -216,6 +216,23 @@ assert.equal($('#reserveSteps').disabled,false);
 assert.match($('#reserveTitle').textContent,/11월 23일/);
 console.log('PASS initial load failure, persistent error/retry, disabled stale form, duplicate request coalescing and successful retry');
 
+// New navigation is keyboard-closeable and consent never exposes arbitrary HTML.
+w.eval("api=async p=>({ok:true,team:{date:'2026-11-23',place:'코트 1',status:p.action==='teamConsent'?'예약':'동의 대기',approvedCount:p.action==='teamConsent'?2:1,total:2,myApproved:p.action==='teamConsent'}})");
+$('#btnNav').click();assert.equal($('#navDrawer').classList.contains('hidden'),false);
+$('[data-nav-page="consent"]').click();assert.equal($('#consentPage').classList.contains('hidden'),false);assert.equal($('#viewStudent').classList.contains('hidden'),true);
+$('#teamCode').value='ABCDEF123456';$('#teamStudentId').value='30101';$('#teamName').value='가상학생';
+$('#teamForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));assert.match($('#teamResult').textContent,/규정 문장/);
+$('#teamAgree').checked=true;$('#teamRule').value='예약한 장소만 이용하겠습니다.';
+$('#teamForm').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,0));
+assert.match($('#teamResult').textContent,/예약 · 동의 2\/2명/);
+$('#btnNav').click();$('[data-nav-page="rules"]').click();assert.equal($('#rulesPage').classList.contains('hidden'),false);assert.match($('#rulesList').textContent,/예약한 장소만 이용하겠습니다/);
+$('#btnNav').click();$('#btnNavClose').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));assert.equal($('#navDrawer').classList.contains('hidden'),true);
+w.eval("navigateStudent('reserve');state.pub.bookable=true;state.pub.date='2026-11-23';state.pub.occupancy=emptyOcc();state.type='single';state.place=REST;state.members=[{school:'중',id:'30101',name:'가상학생',ban:''}];state.photo='data:image/jpeg;base64,AA';renderMembers();");
+$('#agreePenalty').checked=true;$('#agreePrivacy').checked=true;$('#reserveRule').value='';w.eval('updateReserve()');assert.equal($('#btnReserve').disabled,true);
+$('#reserveRule').value='예약한 장소만 이용하겠습니다.';$('#reserveRule').dispatchEvent(new w.Event('input',{bubbles:true}));assert.equal($('#btnReserve').disabled,false);
+w.eval("showDone({place:'코트 1',date:'2026-11-23',type:'단체',members:state.members,status:'동의 대기',code:'01',teamCode:'ABCDEF123456',approvedCount:1},null)");assert.match($('#doneTitle').textContent,/동의 대기/);assert.match($('#doneTeam').textContent,/ABCDEF123456/);
+console.log('PASS menu routes/escape, rules page, consent validation/result, final typed-rule gating and pending-team confirmation copy');
+
 dom.window.close();reloaded.window.close();
 console.log('PASS DOM initialization, school toggle/defaults, court conflict UI, exact copy, three-attempt warning, countdown, persisted reload, expiry, screen privacy and escaped names');
 })().catch(e=>{console.error(e);process.exit(1)});

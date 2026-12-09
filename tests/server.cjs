@@ -14,7 +14,7 @@ let clockNow = '2026-11-19T08:00:00Z';
 class Clock extends Date {
   constructor(...args) { super(...(args.length ? args : [clockNow])); }
 }
-function context() {
+function context(autoConfirm = true) {
   const c = vm.createContext({
     Date: Clock, console,
     LockService: {getScriptLock: () => ({waitLock() {}, releaseLock() {}})},
@@ -54,10 +54,25 @@ function context() {
     }}
   });
   vm.runInContext(source,c);
+  // Legacy capacity tests now execute the complete team-consent protocol.
+  if (autoConfirm) {
+    const raw = c.route_;
+    c.route_ = payload => {
+      const result = raw(payload);
+      if (payload.action === 'reserve' && result.ok && result.reservation.status === '동의 대기') {
+        for (const member of payload.members.slice(1)) {
+          const consent = raw({action:'teamConsent',teamCode:result.reservation.teamCode,school:member.school,studentId:member.id,name:member.name,agreePrivacy:true,agreePenalty:true,ruleText:'예약한 장소만 이용하겠습니다.'});
+          if (!consent.ok) return consent;
+        }
+        result.reservation.status='예약';result.reservation.approvedCount=payload.members.length;
+      }
+      return result;
+    };
+  }
   return c;
 }
 const a = context(), b = context();
-const request = {action:'reserve',date:'2026-11-20',place:'코트 1',type:'개인',members:[{id:'30101',name:'테스트'}],photo:'data:image/jpeg;base64,/9j/2Q==',thumb:'data:image/jpeg;base64,/9j/2Q==',agreePrivacy:true,agreePenalty:true};
+const request = {action:'reserve',ruleText:'예약한 장소만 이용하겠습니다.',date:'2026-11-20',place:'코트 1',type:'개인',members:[{id:'30101',name:'테스트'}],photo:'data:image/jpeg;base64,/9j/2Q==',thumb:'data:image/jpeg;base64,/9j/2Q==',agreePrivacy:true,agreePenalty:true};
 assert.equal(a.route_({action:'login',password:'test-only-secret'}).ok,true);
 assert.equal(a.route_({action:'login',password:'1234'}).ok,false);
 assert.equal(a.route_({action:'__proto__'}).ok,false);
@@ -177,7 +192,7 @@ assert.equal(basketball.ok,true,basketball.error);
 assert.equal(basketball.reservation.members.length,8);
 const changes={action:'updateMembers',school:'중',studentId:'32000',name:'농구팀0',code:basketball.reservation.code,key:basketball.reservation.key};
 assert.equal(a.route_({...changes,members:basketballTeam.slice(0,3)}).ok,false);
-assert.equal(a.route_({...changes,members:basketballTeam.slice(0,4)}).ok,true);
+assert.equal(a.route_({...changes,members:basketballTeam.slice(0,4)}).ok,false,'changing a team requires cancellation and fresh consent');
 assert.equal(b.route_({...request,place:'코트 2',members:[{id:'32111',name:'배드민턴'}]}).ok,false);
 console.log('PASS basketball 3/4/8/9 boundaries, no individual booking, eight-person persisted booking and member edit minimum');
 
@@ -248,3 +263,50 @@ authOnly.UrlFetchApp.fetch=()=>{fetches++;throw new Error('Firestore temporarily
 assert.equal(authOnly.route_({action:'login',password:'test-only-secret'}).ok,true);
 assert.equal(fetches,0,'login requires only script properties and its lock');
 console.log('PASS public reads bypass a held mutation lock without writes; reservations remain locked; login avoids Firestore; unacquired locks are not released');
+// Explicit cross-client team workflow (no legacy auto-confirm helper).
+documents.clear();props.delete('ADMIN_LOGIN_STATE');clockNow='2026-11-19T08:00:00Z';
+const creator=context(false), memberClient=context(false);
+const teamMembers=[{school:'중',id:'35101',name:'대표'},{school:'고',id:'35102',name:'팀원'},{school:'중',id:'35103',name:'팀원2'},{school:'중',id:'35104',name:'팀원3'}];
+const teamReq={...request,date:'2026-11-20',place:'코트 1',type:'단체',members:teamMembers};
+assert.equal(creator.route_({...teamReq,ruleText:''}).ok,false,'server enforces typed rule even if UI bypassed');
+const pending=creator.route_(teamReq);assert.equal(pending.ok,true,pending.error);
+assert.equal(pending.reservation.status,'동의 대기');assert.match(pending.reservation.teamCode,/^[A-F0-9]{12}$/);
+assert.equal(memberClient.route_({action:'public'}).days.find(d=>d.date===teamReq.date).occupancy['코트 1'].people,0);
+assert.equal(creator.route_({...teamReq,place:'코트 2'}).ok,false,'same members cannot create four pending court reservations');
+const consent=(m,extra={})=>memberClient.route_({action:'teamConsent',teamCode:pending.reservation.teamCode,school:m.school,studentId:m.id,name:m.name,agreePrivacy:true,agreePenalty:true,ruleText:request.ruleText,...extra});
+assert.equal(consent(teamMembers[1],{name:'사칭다른이름'}).ok,false);
+assert.equal(consent(teamMembers[1],{school:'중'}).ok,false);
+assert.equal(consent(teamMembers[1],{ruleText:'다른 규정'}).ok,false);
+assert.equal(consent(teamMembers[1],{agreePrivacy:false}).ok,false);
+let view=consent(teamMembers[1]);assert.equal(view.team.approvedCount,2);assert.equal(view.team.status,'동의 대기');
+assert.equal(consent(teamMembers[1]).team.approvedCount,2,'duplicate consent is idempotent');
+assert.equal(view.team.members,undefined,'team code lookup does not expose the other students');
+assert.equal(consent(teamMembers[2]).team.status,'동의 대기');
+assert.equal(consent(teamMembers[3]).team.status,'예약');
+assert.equal(memberClient.route_({action:'public'}).days.find(d=>d.date===teamReq.date).occupancy['코트 1'].people,4);
+assert.equal(consent(teamMembers[3]).team.approvedCount,4);
+const repCred={studentId:'35101',school:'중',name:'대표',code:pending.reservation.code,key:pending.reservation.key};
+assert.equal(creator.route_({action:'updateMembers',...repCred,members:teamMembers.slice(0,2)}).ok,false);
+// Another individual may book while consent is pending; the final team must recheck capacity.
+const two=[{school:'중',id:'35201',name:'경쟁대표'},{school:'중',id:'35202',name:'경쟁팀원'}];
+const race=creator.route_({...teamReq,place:'코트 2',members:two});assert.equal(race.ok,true);
+assert.equal(creator.route_({...request,place:'코트 2',members:[{id:'35203',name:'다른예약'}]}).ok,true);
+const conflict=memberClient.route_({action:'teamConsent',teamCode:race.reservation.teamCode,studentId:'35202',name:'경쟁팀원',agreePrivacy:true,agreePenalty:true,ruleText:request.ruleText});
+assert.equal(conflict.ok,false);assert.match(conflict.error,/확정할 수 없습니다/);
+// Expiry is enforced server-side even without a browser timer.
+creator.beginStore_();let rr=creator.readReservations_(false).find(r=>r.key===race.reservation.key);rr.team.expiresAt=1;creator.patchRow_('예약',rr.row,16,[JSON.stringify(rr.team)]);creator.commitStore_();
+assert.match(memberClient.route_({action:'teamConsent',teamCode:race.reservation.teamCode,studentId:'35202',name:'경쟁팀원',agreePrivacy:true,agreePenalty:true,ruleText:request.ruleText}).error,/만료/);
+// Canceling a pending team prevents all later confirmations.
+const canceledTeam=creator.route_({...teamReq,place:'코트 3',members:two});assert.equal(canceledTeam.ok,true,canceledTeam.error);
+assert.equal(creator.route_({action:'cancel',studentId:two[0].id,name:two[0].name,code:canceledTeam.reservation.code,key:canceledTeam.reservation.key}).ok,true);
+assert.equal(memberClient.route_({action:'teamConsent',teamCode:canceledTeam.reservation.teamCode,studentId:two[1].id,name:two[1].name,agreePrivacy:true,agreePenalty:true,ruleText:request.ruleText}).ok,false);
+console.log('PASS manual team creation, private code lookup, exact server rule, all-member consent, idempotence, overlap recheck, duplicate pending prevention, expiry, cancellation and immutable consent roster');
+const atomicMembers=[{school:'중',id:'35301',name:'원자대표'},{school:'중',id:'35302',name:'원자팀원'}];
+const atomicTeam=creator.route_({...teamReq,place:'코트 4',members:atomicMembers});assert.equal(atomicTeam.ok,true);
+rejectCommit=true;
+const atomicConsent={action:'teamConsent',teamCode:atomicTeam.reservation.teamCode,studentId:'35302',name:'원자팀원',agreePrivacy:true,agreePenalty:true,ruleText:request.ruleText};
+assert.equal(memberClient.route_(atomicConsent).ok,false);
+rejectCommit=false;
+let atomicView=memberClient.route_({...atomicConsent,action:'teamStatus'});assert.equal(atomicView.team.status,'동의 대기');assert.equal(atomicView.team.approvedCount,1,'failed final commit cannot persist consent or booking separately');
+assert.equal(memberClient.route_(atomicConsent).team.status,'예약');
+console.log('PASS failed final team commit rolls back status and consent together; retry confirms atomically');

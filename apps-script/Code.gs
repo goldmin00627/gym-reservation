@@ -23,6 +23,8 @@ const CONFIG = {
   SHEET_CLOSED: '휴관일',
   SHEET_SETTINGS: '설정'
 };
+const RULE_TEXT = '예약한 장소만 이용하겠습니다.';
+const TEAM_TTL_MS = 30 * 60 * 1000;
 const CLOSED_REASON = '체육관 개방하지 않음';
 
 const COURTS = ['코트 1', '코트 2', '코트 3', '코트 4', '코트 5'];
@@ -36,14 +38,14 @@ const PLACES = COURTS.concat(BASKET, [REST, VOLLEY]);
 
 const HEADERS = {
   reserve: ['예약번호', '이용일', '접수일시', '장소', '구분', '인원', '대표 학번', '대표 이름', '함께하는 학생',
-            '상태', '변경일시', '취소 사유', '대표 사진', '사진 파일 ID', '썸네일(앱 표시용)', '학교급'],
+            '상태', '변경일시', '취소 사유', '대표 사진', '사진 파일 ID', '썸네일(앱 표시용)', '학교급', '팀 동의 정보'],
   closed: ['날짜', '메모', '등록일시', '상태', '변경일시'],
   inspection: ['이용일', '점검일시', '점검자', '용구 정리', '쓰레기·청결', '안전 문제', '그 밖의 문제', '종합', '특이사항'],
   ban: ['제한번호', '학번', '이름', '구분', '시작일', '종료일', '일수', '사유', '등록일시', '상태', '해제일시', '학교급'],
   settings: ['종류', '내용', '크기']
 };
 // 열 위치 (0부터)
-const RC = { CODE: 0, DATE: 1, CREATED: 2, PLACE: 3, TYPE: 4, COUNT: 5, REP_ID: 6, REP_NAME: 7, OTHERS: 8, STATUS: 9, UPDATED: 10, REASON: 11, PHOTO: 12, PHOTO_ID: 13, THUMB: 14, SCHOOL: 15 };
+const RC = { CODE: 0, DATE: 1, CREATED: 2, PLACE: 3, TYPE: 4, COUNT: 5, REP_ID: 6, REP_NAME: 7, OTHERS: 8, STATUS: 9, UPDATED: 10, REASON: 11, PHOTO: 12, PHOTO_ID: 13, THUMB: 14, SCHOOL: 15, TEAM: 16 };
 const BC = { ID: 0, SID: 1, NAME: 2, KIND: 3, START: 4, END: 5, DAYS: 6, REASON: 7, CREATED: 8, STATUS: 9, LIFTED: 10, SCHOOL: 11 };
 
 // 관리 점검 항목 — good(문제 없음) / bad(문제 있음) 답 (index.html의 INSPECT_ITEMS와 같게)
@@ -112,7 +114,7 @@ function route_(p) {
     const publicRead = p && p.action === 'public';
     if (!publicRead) { lock.waitLock(30000); lockHeld = true; }
     const handlers = {
-      public: handlePublic_, checkBan: handleCheckBan_, reserve: handleReserve_,
+      teamStatus: handleTeamStatus_, teamConsent: handleTeamConsent_, public: handlePublic_, checkBan: handleCheckBan_, reserve: handleReserve_,
       lookup: handleLookup_, cancel: handleCancel_, updateMembers: handleUpdateMembers_,
       login: handleLogin_, admin: handleAdmin_, adminCancel: handleAdminCancel_, inspection: handleInspection_,
       saveSettings: handleSaveSettings_, addBan: handleAddBan_, liftBan: handleLiftBan_, setClosed: handleSetClosed_
@@ -296,7 +298,7 @@ function handlePublic_() {
       occupancy: occupancy_(all.filter(function (r) { return r.date === d; }))
     };
   });
-  return { ok: true, today: week.today, days: days, nextOpen: week.nextOpenLabel, restCapacity: settings.restCapacity, notices: settings.notices, schoolLevels: true, adminLockout: true, courtLayouts: true };
+  return { ok: true, today: week.today, days: days, nextOpen: week.nextOpenLabel, restCapacity: settings.restCapacity, notices: settings.notices, teamConsent: true, ruleText: RULE_TEXT, schoolLevels: true, adminLockout: true, courtLayouts: true };
 }
 
 /* ---------- 학생: 이용 제한 확인 ---------- */
@@ -318,6 +320,7 @@ function checkBans_(members, date) {
 
 /* ---------- 학생: 예약 ---------- */
 function handleReserve_(p) {
+  checkRule_(p.ruleText);
   const target = String(p.date || '');
   const dErr = dateError_(target, openWeek_(), readClosed_());
   if (dErr) throw new Error(dErr);
@@ -338,7 +341,7 @@ function handleReserve_(p) {
       const all = readReservations_(false);
       const active = all.filter(function (r) { return r.date === target && r.status === '예약'; });
       members.forEach(function (m) {
-        const dup = active.some(function (r) { return r.members.some(function (x) { return sameStudent_(x, m); }); });
+        const dup = all.filter(function(r) { return r.date === target && (r.status === '예약' || r.status === '동의 대기'); }).some(function (r) { return r.members.some(function (x) { return sameStudent_(x, m); }); });
         if (dup) throw new Error(m.id + ' ' + m.name + ' 학생은 이미 ' + fmtKo_(target) + '에 예약되어 있습니다.');
       });
       const err = placeError_(p.place, p.type, members.length, occupancy_(active), readSettings_().restCapacity);
@@ -347,16 +350,57 @@ function handleReserve_(p) {
       photo = savePhoto_(p.photo, target, members[0]);
       const code = newCode_(all, target, p.place === VOLLEY);
       const created = stamp_();
+      const team = p.type === '단체' ? { code: Utilities.getUuid().replace(/-/g, '').slice(0, 12).toUpperCase(), expiresAt: Date.now() + TEAM_TTL_MS, approvals: [studentIdentity_(members[0])], createdAt: Date.now() } : null;
+      const status = team ? '동의 대기' : '예약';
       appendText_(sheet_(CONFIG.SHEET_RESERVE, HEADERS.reserve), [
         code, target, created, p.place, p.type, members.length, members[0].id, safe_(members[0].name), safe_(othersText_(members)),
-        '예약', '', '', photo.url, photo.id, thumb, members[0].school
+        status, '', '', photo.url, photo.id, thumb, members[0].school, team ? JSON.stringify(team) : ''
       ]);
-      return { ok: true, reservation: { key: target + '#' + code, code: code, createdAt: created, date: target, place: p.place, type: p.type, members: members, status: '예약', updatedAt: '' } };
+      return { ok: true, reservation: { key: target + '#' + code, code: code, createdAt: created, date: target, place: p.place, type: p.type, members: members, status: status, updatedAt: '', teamCode: team ? team.code : '', approvedCount: team ? 1 : members.length, expiresAt: team ? team.expiresAt : 0 } };
     });
   } catch (err) {
     try { if (photo) DriveApp.getFileById(photo.id).setTrashed(true); } catch (e) { /* 무시 */ }
     throw err;
   }
+}
+
+function checkRule_(text) {
+  if (String(text || '').trim() !== RULE_TEXT) throw new Error('이용 규정을 정확히 입력하세요: ' + RULE_TEXT);
+}
+function studentIdentity_(m) { return schoolOf_(m.school) + ':' + m.id; }
+function teamMember_(p) {
+  const code = String(p.teamCode || '').trim().toUpperCase();
+  if (!/^[A-F0-9]{12}$/.test(code)) throw new Error('팀 예약 코드 12자리를 확인하세요.');
+  const r = readReservations_(false).find(function(x) { return x.team && x.team.code === code; });
+  const who = { school: schoolOf_(p.school), id: String(p.studentId || '').trim(), name: String(p.name || '').trim() };
+  if (!r || !r.members.some(function(m) { return sameStudent_(m, who) && m.name === who.name; })) throw new Error('코드와 팀원 정보가 일치하지 않습니다.');
+  return { r: r, who: who };
+}
+function teamView_(r, who) {
+  return { ok: true, team: { date: r.date, place: r.place, status: r.status, total: r.members.length, approvedCount: r.team.approvals.length, expiresAt: r.team.expiresAt, myApproved: r.team.approvals.indexOf(studentIdentity_(who)) >= 0 } };
+}
+function handleTeamStatus_(p) { const t = teamMember_(p); return teamView_(t.r, t.who); }
+function handleTeamConsent_(p) {
+  const t = teamMember_(p), r = t.r;
+  if (r.status === '예약') return teamView_(r, t.who);
+  if (r.status !== '동의 대기') throw new Error('동의 기간이 만료되었거나 취소된 팀입니다.');
+  checkRule_(p.ruleText);
+  if (p.agreePrivacy !== true || p.agreePenalty !== true) throw new Error('이용 규정과 개인정보 동의가 필요합니다.');
+  const error = dateError_(r.date, openWeek_(), readClosed_()); if (error) throw new Error(error);
+  checkBans_(r.members, r.date);
+  const key = studentIdentity_(t.who);
+  if (r.team.approvals.indexOf(key) < 0) r.team.approvals.push(key);
+  if (r.team.approvals.length === r.members.length) {
+    const active = readReservations_(false).filter(function(x) { return x.date === r.date && x.status === '예약' && x.key !== r.key; });
+    r.members.forEach(function(m) {
+      if (active.some(function(x) { return x.members.some(function(y) { return sameStudent_(m,y); }); })) throw new Error('팀원 중 다른 예약이 있는 학생이 있습니다.');
+    });
+    const err = placeError_(r.place, r.type, r.members.length, occupancy_(active), readSettings_().restCapacity);
+    if (err) throw new Error('확정할 수 없습니다. ' + err);
+    setStatus_(r.row, '예약', ''); r.status = '예약';
+  }
+  patchRow_(CONFIG.SHEET_RESERVE, r.row, RC.TEAM, [JSON.stringify(r.team)]);
+  return teamView_(r, t.who);
 }
 
 // 같은 날짜에 겹치지 않는 예약번호 (일반 01~99, 배구 100~120)
@@ -369,7 +413,7 @@ function newCode_(all, date, volley) {
     return free.length ? free[Math.floor(Math.random() * free.length)] : '';
   };
   const usedAll = {}, usedActive = {};
-  sameDay.forEach(function (r) { usedAll[r.code] = true; if (r.status === '예약') usedActive[r.code] = true; });
+  sameDay.forEach(function (r) { usedAll[r.code] = true; if (r.status === '예약' || r.status === '동의 대기') usedActive[r.code] = true; });
   const code = pick(usedAll) || pick(usedActive);
   if (!code) throw new Error('이 날은 더 이상 예약번호를 만들 수 없습니다. 관리자에게 문의하세요.');
   return code;
@@ -421,7 +465,7 @@ function handleLookup_(p) {
 function findMine_(p) {
   const c = credentials_(p);
   const r = findReservation_(p.key);
-  if (!r || r.status !== '예약' || !isMine_(r, c)) throw new Error('학번·이름·예약번호가 맞는 예약이 없습니다. 다시 조회하세요.');
+  if (!r || ['예약','동의 대기'].indexOf(r.status) < 0 || !isMine_(r, c)) throw new Error('학번·이름·예약번호가 맞는 예약이 없습니다. 다시 조회하세요.');
   if (r.date < today_()) throw new Error('지난 예약은 바꿀 수 없습니다.');
   return r;
 }
@@ -438,6 +482,7 @@ function handleCancel_(p) {
 function handleUpdateMembers_(p) {
   return withLock_(function () {
     const r = findMine_(p);
+    if (r.team) throw new Error('팀원이 바뀌면 기존 예약을 취소하고 새 팀을 만들어 다시 동의받아야 합니다.');
     if (r.type !== '단체') throw new Error('개인 예약은 인원을 바꿀 수 없습니다. 취소 후 다시 예약하세요.');
     const members = validateMembers_('단체', p.members, r.place);
     if (!sameStudent_(members[0], r.members[0])) throw new Error('대표 학생은 바꿀 수 없습니다. 대표를 바꾸려면 취소 후 다시 예약하세요.');
@@ -497,7 +542,7 @@ function handleAdminCancel_(p) {
   if (!reason) throw new Error('취소 사유를 입력하세요. 학생이 [내 예약 확인]에서 이 사유를 보게 됩니다.');
   return withLock_(function () {
     const r = findReservation_(p.key);
-    if (!r || r.status !== '예약') throw new Error('이미 취소되었거나 없는 예약입니다.');
+    if (!r || ['예약','동의 대기'].indexOf(r.status) < 0) throw new Error('이미 취소되었거나 없는 예약입니다.');
     setStatus_(r.row, '관리자 취소', reason);
     return { ok: true };
   });
@@ -682,6 +727,8 @@ function readReservations_(withPhoto) {
       type: cellText_(v[RC.TYPE]), members: members, status: cellText_(v[RC.STATUS]) || '예약', updatedAt: cellStamp_(v[RC.UPDATED]),
       reason: cellText_(v[RC.REASON])
     };
+    try { r.team = JSON.parse(cellText_(v[RC.TEAM]) || 'null'); } catch(e) { r.team = null; }
+    if (r.status === '동의 대기' && (!r.team || Number(r.team.expiresAt) <= Date.now())) r.status = '동의 만료';
     if (withPhoto) { r.photoUrl = cellText_(v[RC.PHOTO]); r.thumb = cellText_(v[RC.THUMB]); }
     out.push(r);
   });
@@ -690,6 +737,7 @@ function readReservations_(withPhoto) {
 
 function publicRes_(r, withPhoto) {
   const o = { key: r.key, code: r.code, createdAt: r.createdAt, date: r.date, place: r.place, type: r.type, members: r.members, status: r.status, updatedAt: r.updatedAt, reason: r.reason || '' };
+  if (r.team) { o.teamCode = r.team.code; o.approvedCount = r.team.approvals.length; o.expiresAt = r.team.expiresAt; }
   if (withPhoto) { o.photoUrl = r.photoUrl || ''; o.thumb = r.thumb || ''; }
   return o;
 }

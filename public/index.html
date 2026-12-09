@@ -166,7 +166,8 @@ html,body{min-width:0;width:100%}button,input,textarea,select{touch-action:manip
 
   <!-- 헤더 -->
   <header class="flex items-center justify-between gap-3 pb-4 pt-6">
-    <div class="min-w-0">
+    <button id="btnNav" type="button" class="press grid h-11 w-11 shrink-0 place-items-center rounded-full bg-card text-ink" aria-label="메뉴 열기" aria-expanded="false" aria-controls="navDrawer">☰</button>
+    <div class="min-w-0 flex-1">
       <p id="schoolName" class="text-[14px] font-semibold text-brand"></p>
       <h1 id="pageTitle" class="mt-0.5 text-[24px] font-bold tracking-tight sm:text-[28px]">체육관 예약</h1>
     </div>
@@ -280,6 +281,7 @@ html,body{min-width:0;width:100%}button,input,textarea,select{touch-action:manip
 
       </fieldset>
 
+      <div class="mt-5 rounded-2xl bg-field p-4"><label for="reserveRule" class="block text-[14px] font-bold">마지막 확인 · 이용 규정 직접 입력</label><p class="rule-copy my-2 text-[15px] font-bold text-brand"></p><input id="reserveRule" class="field" type="text" placeholder="위 문장을 정확히 입력하세요" autocomplete="off"><p class="mt-2 text-[13px] text-sub">단체는 팀을 만든 뒤 팀원 전원이 별도로 동의해야 예약이 확정됩니다.</p></div>
       <p id="reserveHint" class="mt-5 min-h-5 text-[13px] font-semibold text-mute" aria-live="polite"></p>
       <button id="btnReserve" type="submit" disabled class="press mt-2 h-14 w-full rounded-2xl bg-brand text-[17px] font-bold text-white disabled:bg-line disabled:text-mute">예약하기</button>
     </form>
@@ -298,6 +300,23 @@ html,body{min-width:0;width:100%}button,input,textarea,select{touch-action:manip
       <div id="lookupResult" class="mt-3 space-y-2"></div>
     </section>
   </main>
+
+  <section id="consentPage" class="hidden rounded-[28px] bg-card p-5 sm:p-7" aria-labelledby="consentTitle">
+    <h2 id="consentTitle" class="text-[24px] font-bold">단체예약 동의</h2>
+    <p class="mt-3 text-[14px] leading-relaxed text-sub">대표자에게 받은 팀 예약 코드와 본인 정보를 입력하세요. 모든 팀원이 동의해야 확정됩니다. 동의 대기 중에는 코트가 확보되지 않으며 마지막 동의 시 현황을 다시 검사합니다.</p>
+    <form id="teamForm" class="mt-4 space-y-3" autocomplete="off">
+      <label class="block text-[14px] font-bold">팀 예약 코드<input id="teamCode" class="field" maxlength="12" placeholder="12자리 팀 코드" required></label>
+      <label class="block text-[14px] font-bold">학교급<select id="teamSchool" class="field"><option value="중">중학교</option><option value="고">고등학교</option></select></label>
+      <div class="grid grid-cols-2 gap-2"><input id="teamStudentId" class="field" inputmode="numeric" maxlength="5" placeholder="본인 학번" aria-label="본인 학번" required><input id="teamName" class="field" maxlength="20" placeholder="본인 이름" aria-label="본인 이름" required></div>
+      <button id="btnTeamStatus" type="button" class="press min-h-12 w-full rounded-xl bg-field p-3 font-bold">동의 현황 확인</button>
+      <p class="text-[14px] leading-relaxed text-sub">체육관 이용 확인 및 관리를 위해 학번·이름·대표 학생 얼굴 사진을 수집하며, 수집된 정보는 이용 종료 후 학기 말 일괄 삭제됩니다. 동의를 거부할 수 있으나, 거부 시 예약이 제한됩니다.</p>
+      <label class="flex items-start gap-3 rounded-xl bg-field p-4 text-[14px]"><input id="teamAgree" type="checkbox" class="mt-1 h-5 w-5 shrink-0 accent-brand">내 예약이며, 개인정보 수집·이용과 시설 이용 규정 및 위반 시 불이익에 동의합니다.</label>
+      <label class="block text-[14px] font-bold">아래 문장을 정확히 입력하세요.<span class="rule-copy my-2 block rounded-xl bg-brandsoft p-3 text-brand"></span><input id="teamRule" class="field" placeholder="규정 문장을 직접 입력" autocomplete="off" required></label>
+      <button id="btnTeamConsent" type="submit" class="press min-h-12 w-full rounded-xl bg-brand p-3 font-bold text-white">본인 이용 동의</button>
+    </form><p id="teamResult" class="mt-4 whitespace-pre-line rounded-xl bg-field p-4 text-[15px] font-semibold" role="status" aria-live="polite">팀 코드를 입력해 주세요.</p>
+  </section>
+  <section id="rulesPage" class="hidden rounded-[28px] bg-card p-5 sm:p-7" aria-labelledby="rulesTitle"><h2 id="rulesTitle" class="text-[24px] font-bold">체육관 이용 규정</h2><ul id="rulesList" class="mt-4 space-y-3 text-[16px] leading-relaxed"></ul><p class="mt-5 rounded-xl bg-brandsoft p-4 text-[15px] font-semibold text-brand">단체 예약은 대표자 생성 → 팀 코드 공유 → 모든 팀원 동의 → 서버 최종 검사 순서로 확정됩니다. 코드 생성 후 30분 안에 동의해야 합니다. 팀원이 바뀌면 취소 후 다시 팀을 만들어 주세요.</p></section>
+  <div id="navDrawer" class="fixed inset-0 z-[65] hidden bg-black/40" role="dialog" aria-modal="true" aria-label="페이지 메뉴"><aside class="h-full w-[280px] max-w-[85vw] bg-card p-5"><div class="mb-5 flex items-center justify-between"><strong>체육관 예약</strong><button id="btnNavClose" type="button" class="h-11 w-11 rounded-xl bg-field" aria-label="메뉴 닫기">×</button></div><nav class="grid gap-3"><button type="button" data-nav-page="reserve" class="min-h-12 rounded-xl bg-field p-4 text-left font-bold">① 예약 페이지</button><button type="button" data-nav-page="consent" class="min-h-12 rounded-xl bg-field p-4 text-left font-bold">② 단체예약 동의 페이지</button><button type="button" data-nav-page="rules" class="min-h-12 rounded-xl bg-field p-4 text-left font-bold">③ 규정 페이지</button></nav></aside></div>
 
   <!-- ================= 관리자 화면 ================= -->
   <main id="viewAdmin" class="hidden">
@@ -502,6 +521,7 @@ html,body{min-width:0;width:100%}button,input,textarea,select{touch-action:manip
       <p class="mt-3 text-[14px] font-semibold leading-relaxed text-ink">이 번호를 꼭 기억하세요!<br><span class="font-medium text-sub">내 예약 확인·취소·인원 수정 때 학번·이름과 함께 입력해야 합니다. 다른 학생에게 알려 주지 마세요.</span></p>
     </div>
 
+    <p id="doneTeam" class="mt-3 hidden whitespace-pre-line rounded-xl bg-brandsoft p-4 text-[15px] font-bold text-brand" style="overflow-wrap:anywhere"></p>
     <details class="mt-3 rounded-2xl bg-field">
       <summary class="flex items-center justify-between px-4 py-3 text-[14px] font-semibold text-sub">
         <span id="doneCount"></span>
@@ -597,6 +617,7 @@ function schoolButtons(school, attrs = '') {
 
 const COURTS = ['코트 1', '코트 2', '코트 3', '코트 4', '코트 5'];
 const BIG_COURTS = ['코트 1', '코트 2', '코트 3', '코트 4'];   // 대체육관
+const RULE_TEXT = '예약한 장소만 이용하겠습니다.';
 const REST = '휴식';
 const VOLLEY = '배구';
 const BASKET = ['농구 왼쪽 반코트', '농구 오른쪽 반코트'];
@@ -644,6 +665,50 @@ const isConnected = () => IN_GAS || HAS_URL;
 const DEMO_PASSWORD = 'DEMO-ONLY'; // 데모 모드 전용 (실제 비밀번호는 Code.gs)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+
+let studentPage = 'reserve';
+function closeNav() { el.navDrawer.classList.add('hidden'); el.btnNav.setAttribute('aria-expanded','false'); el.btnNav.focus(); }
+function navigateStudent(page) {
+  if (state.view === 'admin') exitAdmin();
+  studentPage = page;
+  el.viewStudent.classList.toggle('hidden',page !== 'reserve');
+  el.consentPage.classList.toggle('hidden',page !== 'consent');
+  el.rulesPage.classList.toggle('hidden',page !== 'rules');
+  if(page !== 'reserve') stopCamera();
+  if(page === 'rules') {
+    el.rulesList.replaceChildren();
+    const rules = (state.pub.notices.length ? state.pub.notices : CONFIG.DEFAULT_NOTICES).map(n=>typeof n==='string'?n:n.text);
+    rules.concat([RULE_TEXT,'동의 대기 중에는 코트가 확보되지 않습니다. 모든 팀원이 동의한 뒤 확정 여부를 확인하세요.']).forEach(text=>{const li=document.createElement('li');li.textContent='• '+text;el.rulesList.append(li);});
+  }
+  closeNav(); window.scrollTo({top:0});
+}
+el.btnNav.addEventListener('click',()=>{el.navDrawer.classList.remove('hidden');el.btnNav.setAttribute('aria-expanded','true');el.btnNavClose.focus();});
+el.btnNavClose.addEventListener('click',closeNav);
+el.navDrawer.addEventListener('click',e=>{if(e.target===el.navDrawer)closeNav();const b=e.target.closest('[data-nav-page]');if(b)navigateStudent(b.dataset.navPage);});
+el.navDrawer.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){e.stopPropagation();closeNav();return;}
+ if(e.key==='Tab'){const buttons=[...el.navDrawer.querySelectorAll('button')],first=buttons[0],last=buttons.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}
+});
+document.querySelectorAll('.rule-copy').forEach(n=>n.textContent=RULE_TEXT);
+const teamPayload=()=>({teamCode:el.teamCode.value.trim().toUpperCase(),school:el.teamSchool.value,studentId:el.teamStudentId.value.trim(),name:el.teamName.value.trim()});
+let teamBusy=false;
+async function submitTeam(consent) {
+ if(teamBusy)return;
+ const p=teamPayload();
+ if(!/^[A-F0-9]{12}$/.test(p.teamCode)||!/^\d{5}$/.test(p.studentId)||!p.name){el.teamResult.textContent='팀 코드 12자리와 본인 학번 5자리·이름을 확인하세요.';return;}
+ if(consent&&(!el.teamAgree.checked||el.teamRule.value.trim()!==RULE_TEXT)){el.teamResult.textContent='이용에 동의하고 규정 문장을 정확히 입력하세요.';return;}
+ teamBusy=true;el.btnTeamConsent.disabled=true;el.btnTeamStatus.disabled=true;
+ try {
+  const data=await api({...p,action:consent?'teamConsent':'teamStatus',agreePrivacy:el.teamAgree.checked,agreePenalty:el.teamAgree.checked,ruleText:el.teamRule.value});
+  const t=data.team;
+  el.teamResult.textContent=`${fmtDate(t.date)} · ${placeLabel(t.place)}\n${t.status} · 동의 ${t.approvedCount}/${t.total}명\n${t.myApproved?'본인 동의 완료':'본인 동의 필요'}${t.status==='동의 대기'?'\n아직 예약이 확정되지 않았습니다. 전원 동의 후 현황을 다시 확인하세요.':''}`;
+  if(t.status==='예약')loadPublic();
+ }catch(e){el.teamResult.textContent=e.message;}
+ finally{teamBusy=false;el.btnTeamConsent.disabled=false;el.btnTeamStatus.disabled=false;}
+}
+el.teamForm.addEventListener('submit',e=>{e.preventDefault();submitTeam(true);});
+el.btnTeamStatus.addEventListener('click',()=>submitTeam(false));
 
 /* ---------- 날짜 (한국 시간 기준) ---------- */
 const TZ = 'Asia/Seoul';
@@ -801,6 +866,7 @@ let pendingRequests = 0;
 async function api(payload) {
   if (isConnected() && !state.pub.schoolLevels && (payload.school === '고' || (payload.members || []).some(m => m.school === '고'))) throw new Error('고등학교 예약을 사용하려면 관리자가 서버를 새 버전으로 배포해야 합니다.');
   if (isConnected() && BASKET.includes(payload.place) && !state.pub.courtLayouts) throw new Error('농구 반코트를 사용하려면 서버를 새 버전으로 배포해야 합니다.');
+  if (isConnected() && ['reserve','teamStatus','teamConsent'].includes(payload.action) && !state.pub.teamConsent) throw new Error('관리자가 Apps Script 서버를 최신 버전으로 배포해야 팀 예약을 이용할 수 있습니다.');
   if (IN_GAS) return gasRun(payload);
   if (!HAS_URL) {
     await sleep(payload.action === 'checkBan' ? 120 : 450);
@@ -1017,6 +1083,8 @@ const demoServer = {
     return ban ? { ok: true, banned: true, message: banMessage(ban) } : { ok: true, banned: false };
   },
   reserve(p) {
+    if (p.type === '단체') throw new Error('팀 예약·동의는 연결된 서버에서만 사용할 수 있습니다.');
+    if (String(p.ruleText || '').trim() !== RULE_TEXT) throw new Error('이용 규정을 정확히 입력하세요.');
     const db = demoDb(); const target = String(p.date || '');
     const dErr = demoDateError(db, target);
     if (dErr) throw new Error(dErr);
@@ -1425,6 +1493,7 @@ async function fetchPublic() {
     Object.assign(state.pub, {
       today: data.today,
       days: data.days || [],
+      teamConsent: data.teamConsent === true,
       schoolLevels: data.schoolLevels === true,
       courtLayouts: data.courtLayouts === true,
       nextOpen: data.nextOpen || '',
@@ -1671,11 +1740,12 @@ function updateReserve() {
   else if (!filled) hint = state.type === 'group' ? `모든 학생의 학번 5자리와 이름을 입력하세요. (${filledCount}/${list.length}명 입력)` : '학번 5자리와 이름을 입력하세요.';
   else if (!state.photo) hint = state.type === 'group' ? '대표 학생 얼굴을 촬영하세요.' : '얼굴을 촬영하세요.';
   else if (!agreed) hint = '동의 항목 2개에 모두 체크하세요.';
+  else if (el.reserveRule.value.trim() !== RULE_TEXT) hint = '마지막 확인 문장을 정확히 입력하세요.';
   el.reserveHint.textContent = hint;
   el.reserveHint.className = 'mt-5 min-h-5 text-[13px] font-semibold ' + (bad ? 'text-bad' : 'text-mute');
   el.btnReserve.disabled = !!hint;
   el.btnReserve.textContent = state.place && state.pub.date
-    ? `${fmtDate(state.pub.date, false)} ${placeLabel(state.place)} ${state.type === 'group' ? `${list.length}명 ` : ''}예약하기`
+    ? `${fmtDate(state.pub.date, false)} ${placeLabel(state.place)} ${state.type === 'group' ? `${list.length}명 ` : ''}${state.type === 'group' ? '팀 만들기' : '예약하기'}`
     : '예약하기';
 }
 
@@ -1710,6 +1780,7 @@ el.btnAddMember.addEventListener('click', () => {
 });
 el.agreePenalty.addEventListener('change', updateReserve);
 el.agreePrivacy.addEventListener('change', updateReserve);
+el.reserveRule.addEventListener('input', updateReserve);
 
 el.reserveForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -1721,7 +1792,7 @@ el.reserveForm.addEventListener('submit', async (e) => {
   await task('예약하는 중입니다...', async () => {
     const data = await api({
       action: 'reserve', date: state.pub.date, place: state.place, type, members,
-      photo: state.photo, thumb: state.thumb, agreePenalty: el.agreePenalty.checked, agreePrivacy: el.agreePrivacy.checked
+      ruleText: el.reserveRule.value, photo: state.photo, thumb: state.thumb, agreePenalty: el.agreePenalty.checked, agreePrivacy: el.agreePrivacy.checked
     });
     showDone(data.reservation, state.thumb);
     resetReserveForm();
@@ -1732,13 +1803,16 @@ el.reserveForm.addEventListener('submit', async (e) => {
 function resetReserveForm() {
   state.type = 'single'; state.place = null;
   state.members = [blankMember(), blankMember()];
-  el.agreePenalty.checked = false; el.agreePrivacy.checked = false;
+  el.agreePenalty.checked = false; el.agreePrivacy.checked = false; el.reserveRule.value = '';
   renderType(); renderMembers();
   resetPhoto();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function showDone(r, thumb) {
+  el.doneTitle.textContent = r.status === '동의 대기' ? '팀 생성 · 동의 대기' : '예약 완료';
+  el.doneTeam.classList.toggle('hidden', !r.teamCode);
+  el.doneTeam.textContent = r.teamCode ? `공유할 팀 코드: ${r.teamCode}\n동의 ${r.approvedCount}/${r.members.length}명 · 30분 내 전원 동의 필요\n아직 예약은 확정되지 않았습니다.` : '';
   el.donePlace.textContent = placeLabel(r.place);
   el.doneDate.textContent = `${fmtDate(r.date)} 점심시간 · ${r.type} ${r.members.length}명`;
   el.doneCode.textContent = r.code;
@@ -1930,18 +2004,19 @@ function renderLookup() {
       </div>`;
     if (!editing) {
       const active = r.status === '예약';
-      const canChange = active && r.date >= lk.today;
-      const badge = canChange ? ['예약됨', 'bg-goodsoft text-good']
+      const canChange = (active || r.status === '동의 대기') && r.date >= lk.today;
+      const badge = r.status === '동의 대기' ? ['팀원 동의 대기', 'bg-brandsoft text-brand'] : r.status === '동의 만료' ? ['동의 기간 만료', 'bg-card text-sub'] : canChange ? ['예약됨', 'bg-goodsoft text-good']
         : active ? ['이용일 지남', 'bg-card text-sub']
         : r.status === '취소' ? ['내가 취소함', 'bg-card text-sub']
         : r.status === '이용 제한 취소' ? ['이용 제한으로 취소됨', 'bg-badsoft text-bad']
         : ['관리자가 취소함', 'bg-badsoft text-bad'];
       return `<div class="rounded-2xl bg-field p-4 ${active ? '' : 'opacity-95'}" data-li="${i}">${head}
         <p class="mt-2"><span class="rounded-lg px-2 py-1 text-[13px] font-bold ${badge[1]}">${badge[0]}</span>${!active && r.updatedAt ? `<span class="ml-2 text-[12px] text-mute">${esc(fmtStamp(r.updatedAt))}</span>` : ''}</p>
+        ${r.teamCode ? `<p class="mt-3 text-[14px] font-bold text-brand">팀 코드 ${esc(r.teamCode)} · 동의 ${r.approvedCount}/${r.members.length}명</p>` : ''}
         ${r.reason ? `<p class="mt-2 rounded-xl bg-card px-3 py-2.5 text-[14px] font-semibold leading-relaxed text-bad">취소 사유: ${esc(r.reason)}</p>` : ''}
         <p class="mt-2 text-[14px] font-semibold leading-relaxed ${active ? '' : 'text-sub'}">${r.members.map((m) => `${schoolOf(m.school)} ${esc(m.id)} ${esc(m.name)}`).join(' · ')}</p>
         ${canChange ? `<div class="mt-3 grid ${r.type === '단체' ? 'grid-cols-2' : 'grid-cols-1'} gap-2">
-          ${r.type === '단체' ? '<button type="button" data-act="edit" class="press h-11 rounded-xl bg-card text-[14px] font-bold text-ink">인원 수정</button>' : ''}
+          ${r.type === '단체' && !r.teamCode ? '<button type="button" data-act="edit" class="press h-11 rounded-xl bg-card text-[14px] font-bold text-ink">인원 수정</button>' : ''}
           <button type="button" data-act="cancel" class="press h-11 rounded-xl bg-card text-[14px] font-bold text-bad">예약 취소</button>
         </div>` : ''}
       </div>`;
@@ -2081,6 +2156,7 @@ el.btnLock.addEventListener('click', () => { state.view === 'admin' ? exitAdmin(
 
 function enterAdmin(pw) {
   state.view = 'admin';
+  el.consentPage.classList.add('hidden'); el.rulesPage.classList.add('hidden');
   state.admin.pw = pw;
   stopCamera();
   const today = seoulNow().date;
@@ -2095,6 +2171,7 @@ function enterAdmin(pw) {
   window.scrollTo({ top: 0 });
 }
 function exitAdmin(msg) {
+  el.consentPage.classList.add('hidden'); el.rulesPage.classList.add('hidden'); studentPage = 'reserve';
   closeSpecial(false);
   closeScreen();
   state.view = 'student';
@@ -2227,7 +2304,8 @@ function renderRes() {
   const a = state.admin, d = a.data; if (!d) return;
   const all = d.day.reservations || [];
   const active = all.filter((r) => r.status === '예약');
-  const canceled = all.filter((r) => r.status !== '예약');
+  const pending = all.filter(r=>r.status === '동의 대기');
+  const canceled = all.filter((r) => r.status !== '예약' && r.status !== '동의 대기');
   const occ = occupancyOf(active);
   const mapHtml = renderMap(occ, { selectable: false, compact: true, inspectSpecial: true, restCap: d.restCapacity });
   el.adminMap.innerHTML = d.day.closed ? frozenMap(mapHtml, '휴관일 · 예약 받지 않음', 'bg-bad text-white') : mapHtml;
@@ -2249,6 +2327,7 @@ function renderRes() {
       </div>`;
     }).join('')
     : '<p class="py-8 text-center text-[14px] font-semibold text-mute">이 날 예약이 없습니다.</p>';
+  if(pending.length) el.resList.innerHTML += `<section class="mt-4 rounded-2xl border-2 border-line p-4"><h3 class="font-bold text-brand">팀원 동의 대기 ${pending.length}건 · 코트 미확보</h3>${pending.map(r=>resRow(r,canCancel)).join('')}</section>`;
   el.canceledWrap.classList.toggle('hidden', !canceled.length);
   el.canceledLabel.textContent = `취소된 예약 ${canceled.length}건`;
   el.canceledList.innerHTML = canceled.map((r) => resRow(r, false)).join('');
