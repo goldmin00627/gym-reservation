@@ -254,6 +254,23 @@ $('#btnAddRegulation').click();assert.equal($('#regulationRows').children.length
 assert.equal($('#regulationRows input').checked,true);
 console.log('PASS native-share payload privacy/cancel/fallback, deep link prefill, server-issued prompt and editable typing-rule rows');
 
+// Operator has its own screen and only calls the announcement API.
+w.eval("window.roleCalls=[];api=async p=>{window.roleCalls.push(p.action);return {ok:true,announcementSupport:true,announcements:[],reservationPaused:false}};loadPublic=()=>Promise.resolve();");
+await w.eval("enterOperator('test-operator')");
+assert.equal(w.eval("state.view"),'operator');
+assert.equal($('#viewOperator').classList.contains('hidden'),false);
+assert.equal($('#viewAdmin').classList.contains('hidden'),true);
+assert.equal($('#panelSettings').contains($('#newsTitle')),false);
+assert.deepEqual(Array.from(w.roleCalls),['announcementAdmin']);
+assert.equal(await w.eval("newsAdminAction({action:'setMaintenance',paused:true})"),true);
+assert.deepEqual(Array.from(w.roleCalls),['announcementAdmin','setMaintenance']);
+w.eval("exitAdmin();loadAdmin=()=>Promise.resolve();enterAdmin('test-teacher')");
+assert.equal($('#viewAdmin').classList.contains('hidden'),false);
+assert.equal($('#viewOperator').classList.contains('hidden'),true);
+assert.equal(await w.eval("newsAdminAction({action:'setMaintenance',paused:false})"),false);
+assert.deepEqual(Array.from(w.roleCalls),['announcementAdmin','setMaintenance']);
+console.log('PASS independent teacher and operator screens and announcement UI isolation');
+
 dom.window.close();reloaded.window.close();
 console.log('PASS DOM initialization, school toggle/defaults, court conflict UI, exact copy, three-attempt warning, countdown, persisted reload, expiry, screen privacy and escaped names');
 })().catch(e=>{console.error(e);process.exit(1)});
