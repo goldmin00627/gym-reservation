@@ -276,7 +276,8 @@ w.eval("state.view='student';state.pub.reservationPaused=false;state.pub.announc
 await new Promise(r=>setTimeout(r,0));
 assert.equal($('#newsBanner svg').getAttribute('aria-hidden'),'true');
 assert.match($('#newsBanner').textContent,/공지자동 이미지 공지/);
-assert.equal($('#newsList article').firstElementChild.querySelector('img').getAttribute('src'),'data:image/jpeg;base64,YQ==');
+assert.equal($('#newsList article h3').nextElementSibling.querySelector('img').getAttribute('src'),'data:image/jpeg;base64,YQ==');
+assert.equal($('#newsList article h3').nextElementSibling.nextElementSibling.textContent,'본문');
 assert.doesNotMatch($('#newsList').textContent,/첨부 이미지 보기/);
 w.eval("paintNewsList()");
 await new Promise(r=>setTimeout(r,0));assert.equal(w.imageCalls,1);
@@ -287,6 +288,26 @@ assert.deepEqual(Array.from(w.delCalls),['announcementAdmin','deleteAnnouncement
 assert.match($('#newsAdminList').textContent,/등록된 공지가 없습니다/);
 assert.equal(w.eval('state.pub.reservationPaused'),true);
 console.log('PASS automatic announcement artwork, megaphone banner and operator deletion UI');
+// Simulate native dialog operations in jsdom, which does not implement the top layer.
+const dialog=$('#newsDialog');
+dialog.showModal=function(){this.setAttribute('open','');};dialog.close=function(){this.removeAttribute('open');this.dispatchEvent(new w.Event('close'));};
+w.eval("state.view='student';state.operator=null;previewAccepted=false;acceptedPauseVersion='';state.pub.announcementSupport=true;state.pub.reservationPaused=true;state.pub.pauseNoticeId='required';state.pub.pauseVersion='v1';state.pub.pauseReason='필수 안내';state.pub.announcements=[{id:'ordinary',title:'일반 배포 공지',text:'배포',popup:true},{id:'required',title:'필수 안내',text:'승인 전',popup:false}];paintNews();");
+assert.equal(dialog.open,true);
+assert.equal($('#newsDialogBody h3').textContent,'필수 안내');
+assert.equal($('#newsDismiss').hidden,true);
+assert.equal($('#newsRequiredFooter').hidden,false);
+assert.equal(dialog.dispatchEvent(new w.Event('cancel',{cancelable:true})),false);
+dialog.close();assert.equal(dialog.open,true,'a required dialog reopens if closed');
+$('#newsAdminLogin').click();assert.equal($('#newsAuthArea').contains($('#pwModal')),true);
+$('#pwModal [data-close]').click();assert.equal($('#newsAuthArea').contains($('#pwModal')),false);assert.equal(dialog.open,true);
+$('#newsAccept').click();await new Promise(r=>setTimeout(r,0));
+assert.equal(dialog.open,false);assert.equal(w.eval('previewBlocked()'),false);
+w.eval("paintNews()");assert.equal(dialog.open,true);assert.equal($('#newsDialogBody h3').textContent,'일반 배포 공지');assert.equal($('#newsDismiss').hidden,false);assert.equal($('#newsRequiredFooter').hidden,true);
+$('#newsDismiss').click();assert.equal(dialog.open,false);
+w.eval("state.pub.pauseVersion='v2';paintNews()");assert.equal(dialog.open,true);assert.equal($('#newsDismiss').hidden,true);assert.equal(w.eval('previewBlocked()'),true);
+w.eval("state.pub.announcements=[];paintNews()");assert.equal(dialog.open,true);assert.match($('#newsDialogBody').textContent,/현재 체육관 사용 승인 전/);
+w.eval("state.pub.reservationPaused=false;paintNews(false)");assert.equal(dialog.open,false);
+console.log('PASS mandatory notice cannot close, admin login remains available, explicit acceptance, ordinary X and notice version reset');
 dom.window.close();reloaded.window.close();
 console.log('PASS DOM initialization, school toggle/defaults, court conflict UI, exact copy, three-attempt warning, countdown, persisted reload, expiry, screen privacy and escaped names');
 })().catch(e=>{console.error(e);process.exit(1)});

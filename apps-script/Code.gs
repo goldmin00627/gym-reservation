@@ -1028,10 +1028,20 @@ function commitStore_() {
 function annState_(){
  const rows=tableRows_('전체공지'), control=rows[1]||[];
  const items=rows.slice(2).map(function(r,i){return {id:r[0],title:r[1],text:r[2],createdAt:r[3],popup:r[4]==='1',image:r[5]||'',row:i+3};}).filter(function(n){return n.id;}).reverse();
- return {paused:control[0]==='paused',reason:control[1]||'',items:items};
+ const paused=control[0]==='paused',reason=control[1]||'';
+ // Legacy rows have a reason but no notice ID. Match only an identical title,
+ // never substitute an unrelated newly published ordinary announcement.
+ const legacy=paused&&!control[2]&&!control[3]?items.find(function(n){return n.title===reason;}):null;
+ const noticeId=paused?(control[2]||(legacy?legacy.id:'')):'';
+ return {paused:paused,reason:reason,items:items,noticeId:noticeId,version:paused?(control[3]||('legacy:'+noticeId+':'+reason)):''};
 }
-function annPublic_(){const a=annState_();return {announcementSupport:true,reservationPaused:a.paused,pauseReason:a.reason,announcements:a.items.map(function(n){return {id:n.id,title:n.title,text:n.text,createdAt:n.createdAt,popup:n.popup,hasImage:!!n.image};})};}
-function ensureOpen_(p){const a=annState_();if(a.paused&&p.previewAccepted!==true)throw new Error('예약 일시 중단 안내를 확인하고 웹앱 사용해보기를 선택하세요.');}
+function annPublic_(){const a=annState_();return {announcementSupport:true,reservationPaused:a.paused,pauseReason:a.reason,pauseNoticeId:a.noticeId,pauseVersion:a.version,announcements:a.items.map(function(n){return {id:n.id,title:n.title,text:n.text,createdAt:n.createdAt,popup:n.popup,hasImage:!!n.image};})};}
+function ensureOpen_(p){
+ const a=annState_();
+ if(a.paused&&(p.previewAccepted!==true||p.previewVersion!==a.version)){
+   const e=new Error('현재 필수 이용 안내를 확인하고 웹앱 사용해보기를 선택하세요.');e.code='PREVIEW_REQUIRED';throw e;
+ }
+}
 function announcementImage_(p){const n=annState_().items.find(function(x){return x.id===String(p.id||'');});if(!n)throw new Error('공지를 찾을 수 없습니다.');return {ok:true,image:n.image};}
 function announcementAdmin_(p){checkPassword_(p.password,'operator');return {ok:true,...annPublic_()};}
 function publishAnnouncement_(p){
@@ -1039,11 +1049,20 @@ function publishAnnouncement_(p){
  const title=String(p.title||'').trim(), body=String(p.text||'').trim(), image=String(p.image||'');
  if(!title||title.length>100||!body||body.length>3000)throw new Error('제목 1~100자, 내용 1~3000자를 입력하세요.');
  if(image&&(image.length>240000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)))throw new Error('공지 이미지 형식 또는 크기를 확인하세요.');
- writeText_('전체공지',Math.max(3,tableRows_('전체공지').length+1),[Utilities.getUuid(),title,body,stamp_(),p.popup===true?'1':'0',image]);
- if(p.pause===true)writeText_('전체공지',2,['paused',title]);
+ const id=Utilities.getUuid();
+ writeText_('전체공지',Math.max(3,tableRows_('전체공지').length+1),[id,title,body,stamp_(),p.popup===true?'1':'0',image]);
+ if(p.pause===true)writeText_('전체공지',2,['paused',title,id,Utilities.getUuid()]);
  return {ok:true,...annPublic_()};
 }
-function setMaintenance_(p){checkPassword_(p.password,'operator');if(typeof p.paused!=='boolean')throw new Error('중단 여부를 선택하세요.');writeText_('전체공지',2,[p.paused?'paused':'open',p.paused?(String(p.reason||'').trim().slice(0,100)||'체육관 사용 승인 전입니다.'):'']);return {ok:true,...annPublic_()};}
+function setMaintenance_(p){
+ checkPassword_(p.password,'operator');
+ if(typeof p.paused!=='boolean')throw new Error('중단 여부를 선택하세요.');
+ const id=String(p.noticeId||''),notice=p.paused&&id?annState_().items.find(function(n){return n.id===id;}):null;
+ if(p.paused&&id&&!notice)throw new Error('선택한 필수 공지를 찾을 수 없습니다.');
+ const reason=notice?notice.title:(String(p.reason||'').trim().slice(0,100)||'체육관 사용 승인 전입니다.');
+ writeText_('전체공지',2,p.paused?['paused',reason,notice?notice.id:'',Utilities.getUuid()]:['open','','','']);
+ return {ok:true,...annPublic_()};
+}
 function setPopup_(p){checkPassword_(p.password,'operator');const n=annState_().items.find(function(x){return x.id===String(p.id||'');});if(!n)throw new Error('공지를 찾을 수 없습니다.');patchRow_('전체공지',n.row,4,[p.popup===true?'1':'0']);return {ok:true,...annPublic_()};}
 
 function deleteAnnouncement_(p){

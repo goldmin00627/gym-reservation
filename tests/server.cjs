@@ -364,7 +364,13 @@ assert.equal(ann.announcements[0].title,'승인 전 안내');assert.equal(ann.an
 assert.equal(raw({action:'announcementImage',id:ann.announcements[0].id}).image,'data:image/jpeg;base64,YQ==');
 assert.match(raw({action:'reserve'}).error,/사용해보기/);
 assert.match(raw({action:'teamConsent'}).error,/사용해보기/);
-assert.match(raw({action:'reserve',previewAccepted:true}).error,/규정/);
+assert.equal(ann.pauseNoticeId,ann.announcements[0].id);
+assert.ok(ann.pauseVersion);
+assert.equal(raw({action:'reserve',previewAccepted:true}).code,'PREVIEW_REQUIRED');
+assert.match(raw({action:'reserve',previewAccepted:true,previewVersion:ann.pauseVersion}).error,/규정/);
+const ordinary=raw({action:'publishAnnouncement',...annPw,title:'일반 배포 소식',text:'일반 공지',popup:true,pause:false});
+assert.equal(ordinary.pauseNoticeId,ann.pauseNoticeId);assert.equal(ordinary.pauseVersion,ann.pauseVersion);
+assert.equal(raw({action:'deleteAnnouncement',...annPw,id:ordinary.announcements[0].id}).ok,true);
 assert.equal(raw({action:'setPopup',...annPw,id:ann.announcements[0].id,popup:false}).announcements[0].popup,false);
 assert.equal(raw({action:'setMaintenance',...annPw,paused:false}).reservationPaused,false);
 assert.equal(raw({action:'public'}).announcements.length,1);
@@ -388,3 +394,16 @@ assert.deepEqual(Array.from(deletedNews.announcements,n=>n.title),['남길 공�
 assert.equal(raw({action:'announcementImage',id:ann.announcements[0].id}).ok,false);
 assert.deepEqual(raw({action:'public'}).regulations,originalRules);
 console.log('PASS operator-only announcement deletion preserves other records and gate');
+
+// Explicitly select the required notice; reactivation invalidates old acknowledgments.
+const selected=raw({action:'setMaintenance',...annPw,paused:true,noticeId:secondNews.announcements[0].id});
+assert.equal(selected.pauseNoticeId,secondNews.announcements[0].id);
+assert.notEqual(selected.pauseVersion,secondNews.pauseVersion);
+assert.equal(raw({action:'reserve',previewAccepted:true,previewVersion:secondNews.pauseVersion}).code,'PREVIEW_REQUIRED');
+assert.match(raw({action:'reserve',previewAccepted:true,previewVersion:selected.pauseVersion}).error,/규정/);
+assert.equal(raw({action:'setMaintenance',...annPw,paused:true,noticeId:'missing'}).ok,false);
+const fallback=raw({action:'deleteAnnouncement',...annPw,id:selected.pauseNoticeId});
+assert.equal(fallback.reservationPaused,true);assert.equal(fallback.pauseNoticeId,selected.pauseNoticeId);
+assert.equal(fallback.announcements.length,0);
+assert.equal(raw({action:'setMaintenance',...annPw,paused:false}).pauseVersion,'');
+console.log('PASS required notice identity, independent ordinary notices, reactivation and deleted-notice fallback');
