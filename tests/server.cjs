@@ -349,7 +349,14 @@ console.log('PASS 4 exact supplied typing rules +25 guides, authenticated CRUD, 
 
 // Announcement history, server-side notice acknowledgement, same live storage.
 props.delete('ADMIN_LOGIN_STATE');
-const annPw={password:'test-only-secret'};
+props.set('ADMIN_PASSWORD1','test-only-secret');props.set('ADMIN_PASSWORD2','test-operator-secret');
+const annPw={password:'test-operator-secret'};
+assert.equal(raw({action:'login',password:'test-only-secret'}).role,'teacher');
+assert.equal(raw({action:'login',...annPw}).role,'operator');
+assert.equal(raw({action:'announcementAdmin',...annPw}).ok,true);
+assert.match(raw({action:'announcementAdmin',password:'test-only-secret'}).error,/권한/);
+for(const action of ['admin','adminCancel','inspection','saveSettings','addBan','liftBan','setClosed'])assert.match(raw({action,...annPw}).error,/권한/,action);
+for(const action of ['publishAnnouncement','setMaintenance','setPopup'])assert.match(raw({action,password:'test-only-secret'}).error,/권한/,action);
 const originalRules=raw({action:'public'}).regulations;
 const ann=raw({action:'publishAnnouncement',...annPw,title:'승인 전 안내',text:'실제 웹앱 사용',popup:true,pause:true,image:'data:image/jpeg;base64,YQ=='});
 assert.equal(ann.ok,true,ann.error);assert.equal(ann.reservationPaused,true);
@@ -364,3 +371,7 @@ assert.equal(raw({action:'public'}).announcements.length,1);
 assert.deepEqual(raw({action:'public'}).regulations,originalRules);
 assert.equal(raw({action:'publishAnnouncement',password:'wrong',title:'X',text:'Y'}).ok,false);
 console.log('PASS announcement history, image, authentication, acknowledgment guard, existing settings');
+
+props.delete('ADMIN_LOGIN_STATE');
+assert.equal(raw({action:'admin',password:'test-only-secret',date:'2026-11-20',dates:[]}).ok,true);
+console.log('PASS independent teacher and operator authentication and server authorization');

@@ -71,7 +71,7 @@ const DEFAULT_NOTICES = [
    ========================================================= */
 function setup() {
   const props = PropertiesService.getScriptProperties();
-  if (!props.getProperty('ADMIN_PASSWORD')) throw new Error('프로젝트 설정의 스크립트 속성 ADMIN_PASSWORD에 관리자 비밀번호를 먼저 설정하세요.');
+  if (!adminPasswords_().teacher) throw new Error('스크립트 속성 ADMIN_PASSWORD1에 선생님 비밀번호를 설정하세요.');
   const folder = photoFolder_();
   const result = route_({ action: 'public' });
   if (!result.ok) throw new Error(result.error);
@@ -117,7 +117,7 @@ function route_(p) {
       ruleChallenge: handleRuleChallenge_, teamStatus: handleTeamStatus_, teamConsent: handleTeamConsent_, public: handlePublic_, checkBan: handleCheckBan_, reserve: handleReserve_,
       lookup: handleLookup_, cancel: handleCancel_, updateMembers: handleUpdateMembers_,
       login: handleLogin_, admin: handleAdmin_, adminCancel: handleAdminCancel_, inspection: handleInspection_,
-      announcementImage: announcementImage_, publishAnnouncement: publishAnnouncement_, setMaintenance: setMaintenance_, setPopup: setPopup_, saveSettings: handleSaveSettings_, addBan: handleAddBan_, liftBan: handleLiftBan_, setClosed: handleSetClosed_
+      announcementImage: announcementImage_, announcementAdmin: announcementAdmin_, publishAnnouncement: publishAnnouncement_, setMaintenance: setMaintenance_, setPopup: setPopup_, saveSettings: handleSaveSettings_, addBan: handleAddBan_, liftBan: handleLiftBan_, setClosed: handleSetClosed_
     };
     const fn = handlers[p && p.action];
     if (!Object.prototype.hasOwnProperty.call(handlers, p && p.action)) throw new Error('알 수 없는 요청입니다.');
@@ -136,8 +136,7 @@ function route_(p) {
 
 // 관리자 로그인 — 비밀번호는 서버에서만 확인
 function handleLogin_(p) {
-  checkPassword_(p.password);
-  return { ok: true };
+  return { ok: true, role: checkPassword_(p.password, 'any') };
 }
 
 /* ---------- 장소 점유와 규칙 ---------- */
@@ -566,7 +565,7 @@ function handleAdmin_(p) {
     return { school: schoolOf_(b.school), id: b.id, studentId: b.studentId, name: b.name, kind: b.kind, start: b.start, end: b.end, days: b.days, reason: b.reason, createdAt: b.createdAt, status: live ? '적용' : (b.status === '해제' ? '해제' : '만료'), liftedAt: b.liftedAt };
   });
   return {
-    ok: true, restCapacity: settings.restCapacity, notices: settings.notices, regulations: settings.regulations, ...annPublic_(),
+    ok: true, restCapacity: settings.restCapacity, notices: settings.notices, regulations: settings.regulations,
     day: { date: date, reservations: day, inspection: inspections[date] || null, closed: closed[date] || null }, week: week,
     bans: bans.filter(function (b) { return b.status === '적용'; }),
     banHistory: bans.filter(function (b) { return b.status !== '적용'; }).reverse().slice(0, 20)
@@ -885,17 +884,19 @@ function checkDate_(date) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(utc_(date).getTime()) || addDays_(date, 0) !== date) throw new Error('날짜 형식이 올바르지 않습니다.');
 }
 
-// 비밀번호는 [프로젝트 설정 > 스크립트 속성]의 ADMIN_PASSWORD (코드·GitHub에는 없음)
-function adminPassword_() {
-  return String(PropertiesService.getScriptProperties().getProperty('ADMIN_PASSWORD') || '').trim();
+// 비밀번호는 스크립트 속성에만 저장. 기존 단일 속성은 선생님 인증 호환용.
+function adminPasswords_() {
+  const props = PropertiesService.getScriptProperties();
+  return {teacher:String(props.getProperty('ADMIN_PASSWORD1') || props.getProperty('ADMIN_PASSWORD') || '').trim(), operator:String(props.getProperty('ADMIN_PASSWORD2') || '').trim()};
 }
 
 // route_ holds the script lock across this read/modify/write operation.
 // Store one JSON property so attempts survive reloads and apply to every client.
-function checkPassword_(input) {
+function checkPassword_(input, requiredRole) {
   const props = PropertiesService.getScriptProperties();
-  const pw = adminPassword_();
-  if (!pw) throw new Error('관리자 비밀번호가 설정되지 않았습니다.');
+  const passwords = adminPasswords_();
+  if (!passwords.teacher && !passwords.operator) throw new Error('관리자 비밀번호가 설정되지 않았습니다.');
+  if (passwords.teacher && passwords.teacher === passwords.operator) throw new Error('선생님과 어드민의 비밀번호는 서로 달라야 합니다.');
   const key = 'ADMIN_LOGIN_STATE';
   const state = JSON.parse(props.getProperty(key) || '{"failures":0,"lockedUntil":0}');
   const now = new Date().getTime();
@@ -903,9 +904,12 @@ function checkPassword_(input) {
     throw adminLoginError_(3, state.lockedUntil);
   }
   if (state.lockedUntil) state.failures = 0;
-  if (String(input || '') === pw) {
+  const value = String(input || '');
+  const role = passwords.teacher && value === passwords.teacher ? 'teacher' : passwords.operator && value === passwords.operator ? 'operator' : '';
+  if (role) {
     if (state.failures || state.lockedUntil) props.setProperty(key, '{"failures":0,"lockedUntil":0}');
-    return;
+    if (requiredRole !== 'any' && role !== (requiredRole || 'teacher')) throw new Error('이 작업을 수행할 권한이 없습니다.');
+    return role;
   }
   const failures = (Number(state.failures) || 0) + 1;
   const lockedUntil = failures >= 3 ? now + 10 * 60000 : 0;
@@ -1029,8 +1033,9 @@ function annState_(){
 function annPublic_(){const a=annState_();return {announcementSupport:true,reservationPaused:a.paused,pauseReason:a.reason,announcements:a.items.map(function(n){return {id:n.id,title:n.title,text:n.text,createdAt:n.createdAt,popup:n.popup,hasImage:!!n.image};})};}
 function ensureOpen_(p){const a=annState_();if(a.paused&&p.previewAccepted!==true)throw new Error('예약 일시 중단 안내를 확인하고 웹앱 사용해보기를 선택하세요.');}
 function announcementImage_(p){const n=annState_().items.find(function(x){return x.id===String(p.id||'');});if(!n)throw new Error('공지를 찾을 수 없습니다.');return {ok:true,image:n.image};}
+function announcementAdmin_(p){checkPassword_(p.password,'operator');return {ok:true,...annPublic_()};}
 function publishAnnouncement_(p){
- checkPassword_(p.password);
+ checkPassword_(p.password,'operator');
  const title=String(p.title||'').trim(), body=String(p.text||'').trim(), image=String(p.image||'');
  if(!title||title.length>100||!body||body.length>3000)throw new Error('제목 1~100자, 내용 1~3000자를 입력하세요.');
  if(image&&(image.length>240000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)))throw new Error('공지 이미지 형식 또는 크기를 확인하세요.');
@@ -1038,5 +1043,5 @@ function publishAnnouncement_(p){
  if(p.pause===true)writeText_('전체공지',2,['paused',title]);
  return {ok:true,...annPublic_()};
 }
-function setMaintenance_(p){checkPassword_(p.password);if(typeof p.paused!=='boolean')throw new Error('중단 여부를 선택하세요.');writeText_('전체공지',2,[p.paused?'paused':'open',p.paused?(String(p.reason||'').trim().slice(0,100)||'체육관 사용 승인 전입니다.'):'']);return {ok:true,...annPublic_()};}
-function setPopup_(p){checkPassword_(p.password);const n=annState_().items.find(function(x){return x.id===String(p.id||'');});if(!n)throw new Error('공지를 찾을 수 없습니다.');patchRow_('전체공지',n.row,4,[p.popup===true?'1':'0']);return {ok:true,...annPublic_()};}
+function setMaintenance_(p){checkPassword_(p.password,'operator');if(typeof p.paused!=='boolean')throw new Error('중단 여부를 선택하세요.');writeText_('전체공지',2,[p.paused?'paused':'open',p.paused?(String(p.reason||'').trim().slice(0,100)||'체육관 사용 승인 전입니다.'):'']);return {ok:true,...annPublic_()};}
+function setPopup_(p){checkPassword_(p.password,'operator');const n=annState_().items.find(function(x){return x.id===String(p.id||'');});if(!n)throw new Error('공지를 찾을 수 없습니다.');patchRow_('전체공지',n.row,4,[p.popup===true?'1':'0']);return {ok:true,...annPublic_()};}
