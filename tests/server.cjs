@@ -409,3 +409,18 @@ assert.equal(fallback.announcements.length,0);
 assert.match(raw({action:'setMaintenance',...annPw,paused:false,expectedVersion:'old'}).error,/변경/);
 assert.equal(raw({action:'setMaintenance',...annPw,paused:false,expectedVersion:fallback.pauseVersion}).pauseVersion,'');
 console.log('PASS required notice identity, independent ordinary notices, reactivation and deleted-notice fallback');
+
+// Editing preserves identity, original date and existing images; active changes require re-acknowledgment.
+const publishedEdit=raw({action:'publishAnnouncement',...annPw,title:'수정 대상',text:'원래 내용',popup:false,pause:true,image:'data:image/jpeg;base64,YQ=='});
+const en=publishedEdit.announcements[0], ep={action:'editAnnouncement',...annPw,id:en.id,expectedRevision:en.revision,expectedPauseVersion:publishedEdit.pauseVersion,title:'수정한 제목',text:'수정한 본문',popup:false,pause:true,imageAction:'keep'};
+assert.match(raw({...ep,password:'test-only-secret'}).error,/권한/);
+const changed=raw(ep);assert.equal(changed.ok,true,changed.error);assert.equal(changed.announcements.length,1);assert.equal(changed.announcements[0].id,en.id);assert.equal(changed.announcements[0].createdAt,en.createdAt);assert.equal(changed.announcements[0].title,'수정한 제목');assert.notEqual(changed.announcements[0].revision,en.revision);assert.ok(changed.announcements[0].editedAt);assert.notEqual(changed.pauseVersion,publishedEdit.pauseVersion);
+assert.equal(raw({action:'announcementImage',id:en.id}).image,'data:image/jpeg;base64,YQ==');
+assert.match(raw(ep).error,/변경/);
+assert.equal(raw({action:'reserve',previewAccepted:true,previewVersion:publishedEdit.pauseVersion}).code,'PREVIEW_REQUIRED');
+const replace=raw({...ep,expectedRevision:changed.announcements[0].revision,expectedPauseVersion:changed.pauseVersion,imageAction:'replace',image:'data:image/jpeg;base64,Yg=='});assert.equal(replace.ok,true,replace.error);assert.equal(raw({action:'announcementImage',id:en.id}).image,'data:image/jpeg;base64,Yg==');
+const releasedEdit=raw({...ep,expectedRevision:replace.announcements[0].revision,expectedPauseVersion:replace.pauseVersion,popup:true,pause:false,imageAction:'remove'});assert.equal(releasedEdit.ok,true,releasedEdit.error);assert.equal(releasedEdit.reservationPaused,false);assert.equal(releasedEdit.announcements[0].popup,true);assert.equal(releasedEdit.announcements[0].hasImage,false);
+const off=raw({action:'setPopup',...annPw,id:en.id,popup:false});
+const keptOff=raw({...ep,expectedRevision:off.announcements[0].revision,expectedPauseVersion:'',popup:true,pause:false,imageAction:'keep'});assert.equal(keptOff.ok,true,keptOff.error);assert.equal(keptOff.announcements[0].popup,false);
+assert.deepEqual(raw({action:'public'}).regulations,originalRules);
+console.log('PASS editing announcement identity, original date, image keep/replace/remove, permissions, revision and required-mode transition');

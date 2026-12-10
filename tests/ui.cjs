@@ -315,7 +315,7 @@ assert.equal($('#newsPopup').type,'radio');assert.equal($('#newsPause').type,'ra
 $('#newsPause').click();assert.equal($('#newsPause').checked,true);assert.equal($('#newsPopup').checked,false);
 $('#newsPopup').click();assert.equal($('#newsPause').checked,false);assert.equal($('#newsPopup').checked,true);
 const release=$('[data-release-notice]');
-assert.ok(release);assert.equal($('#newsAdminList article button:not([data-release-notice])').textContent,'삭제');
+assert.ok(release);assert.equal($('#newsAdminList article button:not([data-release-notice]):not([data-edit-notice])').textContent,'삭제');
 release.click();assert.match(release.textContent,/변경 중/);assert.equal(release.getAttribute('aria-busy'),'true');
 assert.equal($('#btnPublishNews').disabled,true);assert.equal($('#newsPause').disabled,true);
 assert.match($('#newsActionStatus').textContent,/변경 중/);assert.equal(w.releasePayload.expectedVersion,'v3');assert.equal(w.releasePayload.paused,false);
@@ -330,6 +330,15 @@ assert.equal($('#newsPopup').checked,true);assert.equal($('#newsPause').checked,
 assert.ok($('[data-release-notice]'),'fallback release is available if original notice is absent');
 console.log('PASS exclusive publishing options, no duplicate controls, version-aware release and pending feedback');
 console.log('PASS mandatory notice cannot close, admin login remains available, explicit acceptance, ordinary X and notice version reset');
+// Existing announcement edit loads its fields and sends same ID/revision, not publish.
+w.eval("window.editPayload=null;api=async p=>{if(p.action==='announcementImage')return {ok:true,image:'data:image/jpeg;base64,YQ=='};if(p.action==='editAnnouncement')window.editPayload=p;return {ok:true,announcementSupport:true,announcementEditSupport:true,announcements:[{id:'edit-id',revision:'r1',title:'원래 제목',text:'원래 본문',createdAt:'2026-12-10',hasImage:true,popup:true}],reservationPaused:false}};");
+await w.eval("enterOperator('test-operator')");
+$('[data-edit-notice]').click();await new Promise(r=>setTimeout(r,0));
+assert.equal($('#newsComposerTitle').textContent,'공지 수정');assert.equal($('#newsTitle').value,'원래 제목');assert.equal($('#newsText').value,'원래 본문');assert.equal($('#newsPreview').getAttribute('src'),'data:image/jpeg;base64,YQ==');assert.equal($('#btnPublishNews').textContent,'수정 저장');
+$('#btnCancelNewsEdit').click();assert.equal($('#newsComposerTitle').textContent,'새 공지 작성');assert.equal($('#newsTitle').value,'');assert.equal(w.editPayload,null);
+$('[data-edit-notice]').click();await new Promise(r=>setTimeout(r,0));$('#newsTitle').value='변경 제목';$('#btnPublishNews').click();await new Promise(r=>setTimeout(r,0));
+assert.equal(w.editPayload.action,'editAnnouncement');assert.equal(w.editPayload.id,'edit-id');assert.equal(w.editPayload.expectedRevision,'r1');assert.equal(w.editPayload.title,'변경 제목');assert.equal(w.editPayload.imageAction,'keep');assert.equal($('#newsComposerTitle').textContent,'새 공지 작성');
+console.log('PASS edit prefill, preview, cancel and save same notice with image retained');
 dom.window.close();reloaded.window.close();
 console.log('PASS DOM initialization, school toggle/defaults, court conflict UI, exact copy, three-attempt warning, countdown, persisted reload, expiry, screen privacy and escaped names');
 })().catch(e=>{console.error(e);process.exit(1)});

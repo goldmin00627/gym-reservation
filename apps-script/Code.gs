@@ -117,7 +117,7 @@ function route_(p) {
       ruleChallenge: handleRuleChallenge_, teamStatus: handleTeamStatus_, teamConsent: handleTeamConsent_, public: handlePublic_, checkBan: handleCheckBan_, reserve: handleReserve_,
       lookup: handleLookup_, cancel: handleCancel_, updateMembers: handleUpdateMembers_,
       login: handleLogin_, admin: handleAdmin_, adminCancel: handleAdminCancel_, inspection: handleInspection_,
-      announcementImage: announcementImage_, announcementAdmin: announcementAdmin_, publishAnnouncement: publishAnnouncement_, setMaintenance: setMaintenance_, setPopup: setPopup_, deleteAnnouncement: deleteAnnouncement_, saveSettings: handleSaveSettings_, addBan: handleAddBan_, liftBan: handleLiftBan_, setClosed: handleSetClosed_
+      announcementImage: announcementImage_, announcementAdmin: announcementAdmin_, publishAnnouncement: publishAnnouncement_, editAnnouncement: editAnnouncement_, setMaintenance: setMaintenance_, setPopup: setPopup_, deleteAnnouncement: deleteAnnouncement_, saveSettings: handleSaveSettings_, addBan: handleAddBan_, liftBan: handleLiftBan_, setClosed: handleSetClosed_
     };
     const fn = handlers[p && p.action];
     if (!Object.prototype.hasOwnProperty.call(handlers, p && p.action)) throw new Error('알 수 없는 요청입니다.');
@@ -1027,7 +1027,7 @@ function commitStore_() {
 /* Separate announcement records; preview uses the original reservation handlers and storage. */
 function annState_(){
  const rows=tableRows_('전체공지'), control=rows[1]||[];
- const items=rows.slice(2).map(function(r,i){return {id:r[0],title:r[1],text:r[2],createdAt:r[3],popup:r[4]==='1',image:r[5]||'',row:i+3};}).filter(function(n){return n.id;}).reverse();
+ const items=rows.slice(2).map(function(r,i){return {id:r[0],title:r[1],text:r[2],createdAt:r[3],popup:r[4]==='1',image:r[5]||'',revision:r[6]||'legacy',editedAt:r[7]||'',row:i+3};}).filter(function(n){return n.id;}).reverse();
  const paused=control[0]==='paused',reason=control[1]||'';
  // Legacy rows have a reason but no notice ID. Match only an identical title,
  // never substitute an unrelated newly published ordinary announcement.
@@ -1035,7 +1035,7 @@ function annState_(){
  const noticeId=paused?(control[2]||(legacy?legacy.id:'')):'';
  return {paused:paused,reason:reason,items:items,noticeId:noticeId,version:paused?(control[3]||('legacy:'+noticeId+':'+reason)):''};
 }
-function annPublic_(){const a=annState_();return {announcementSupport:true,reservationPaused:a.paused,pauseReason:a.reason,pauseNoticeId:a.noticeId,pauseVersion:a.version,announcements:a.items.map(function(n){return {id:n.id,title:n.title,text:n.text,createdAt:n.createdAt,popup:n.popup,hasImage:!!n.image};})};}
+function annPublic_(){const a=annState_();return {announcementSupport:true,announcementEditSupport:true,reservationPaused:a.paused,pauseReason:a.reason,pauseNoticeId:a.noticeId,pauseVersion:a.version,announcements:a.items.map(function(n){return {id:n.id,title:n.title,text:n.text,createdAt:n.createdAt,popup:n.popup,hasImage:!!n.image,revision:n.revision,editedAt:n.editedAt};})};}
 function ensureOpen_(p){
  const a=annState_();
  if(a.paused&&(p.previewAccepted!==true||p.previewVersion!==a.version)){
@@ -1051,8 +1051,30 @@ function publishAnnouncement_(p){
  if(!title||title.length>100||!body||body.length>3000)throw new Error('제목 1~100자, 내용 1~3000자를 입력하세요.');
  if(image&&(image.length>240000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)))throw new Error('공지 이미지 형식 또는 크기를 확인하세요.');
  const id=Utilities.getUuid();
- writeText_('전체공지',Math.max(3,tableRows_('전체공지').length+1),[id,title,body,stamp_(),p.popup===true?'1':'0',image]);
+ writeText_('전체공지',Math.max(3,tableRows_('전체공지').length+1),[id,title,body,stamp_(),p.popup===true?'1':'0',image,Utilities.getUuid(),'']);
  if(p.pause===true)writeText_('전체공지',2,['paused',title,id,Utilities.getUuid()]);
+ return {ok:true,...annPublic_()};
+}
+function editAnnouncement_(p){
+ checkPassword_(p.password,'operator');
+ const a=annState_(),n=a.items.find(function(x){return x.id===String(p.id||'');});
+ if(!n)throw new Error('공지를 찾을 수 없습니다.');
+ if(String(p.expectedRevision||'')!==n.revision)throw new Error('공지가 변경되었습니다. 공지 목록을 다시 열어 주세요.');
+ if(typeof p.popup!=='boolean'||typeof p.pause!=='boolean'||p.popup===p.pause)throw new Error('게시 옵션을 하나만 선택하세요.');
+ const title=String(p.title||'').trim(),body=String(p.text||'').trim();
+ if(!title||title.length>100||!body||body.length>3000)throw new Error('제목 1~100자, 내용 1~3000자를 입력하세요.');
+ if(!['keep','replace','remove'].includes(p.imageAction))throw new Error('이미지 처리 방법을 확인하세요.');
+ const image=p.imageAction==='keep'?n.image:p.imageAction==='remove'?'':String(p.image||'');
+ if(p.imageAction==='replace'&&(!image||image.length>240000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)))throw new Error('공지 이미지 형식 또는 크기를 확인하세요.');
+ const active=a.paused&&a.noticeId===n.id;
+ // Existing disabled ordinary popups stay disabled; release/switch is explicit.
+ const popup=!p.pause&&(active||n.popup);
+ if(p.pause&&a.paused&&!active&&String(p.expectedPauseVersion||'')!==a.version)throw new Error('필수 안내가 변경되었습니다. 공지 목록을 다시 열어 주세요.');
+ if(active&&!p.pause&&String(p.expectedPauseVersion||'')!==a.version)throw new Error('필수 안내가 변경되었습니다. 공지 목록을 다시 열어 주세요.');
+ if(active&&p.pause&&String(p.expectedPauseVersion||'')!==a.version)throw new Error('필수 안내가 변경되었습니다. 공지 목록을 다시 열어 주세요.');
+ writeText_('전체공지',n.row,[n.id,title,body,n.createdAt,popup?'1':'0',image,Utilities.getUuid(),stamp_()]);
+ if(p.pause)writeText_('전체공지',2,['paused',title,n.id,Utilities.getUuid()]);
+ else if(active)writeText_('전체공지',2,['open','','','']);
  return {ok:true,...annPublic_()};
 }
 function setMaintenance_(p){
@@ -1065,13 +1087,13 @@ function setMaintenance_(p){
  writeText_('전체공지',2,p.paused?['paused',reason,notice?notice.id:'',Utilities.getUuid()]:['open','','','']);
  return {ok:true,...annPublic_()};
 }
-function setPopup_(p){checkPassword_(p.password,'operator');const n=annState_().items.find(function(x){return x.id===String(p.id||'');});if(!n)throw new Error('공지를 찾을 수 없습니다.');patchRow_('전체공지',n.row,4,[p.popup===true?'1':'0']);return {ok:true,...annPublic_()};}
+function setPopup_(p){checkPassword_(p.password,'operator');const n=annState_().items.find(function(x){return x.id===String(p.id||'');});if(!n)throw new Error('공지를 찾을 수 없습니다.');patchRow_('전체공지',n.row,4,[p.popup===true?'1':'0']);patchRow_('전체공지',n.row,6,[Utilities.getUuid()]);return {ok:true,...annPublic_()};}
 
 function deleteAnnouncement_(p){
  checkPassword_(p.password,'operator');
  const n=annState_().items.find(function(x){return x.id===String(p.id||'');});
  if(!n)throw new Error('공지를 찾을 수 없습니다.');
  // Preserve all other rows and the independent reservation notice setting.
- writeText_('전체공지',n.row,['','','','','','']);
+ writeText_('전체공지',n.row,['','','','','','','','']);
  return {ok:true,...annPublic_()};
 }
