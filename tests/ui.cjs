@@ -271,6 +271,22 @@ assert.equal(await w.eval("newsAdminAction({action:'setMaintenance',paused:false
 assert.deepEqual(Array.from(w.roleCalls),['announcementAdmin','setMaintenance']);
 console.log('PASS independent teacher and operator screens and announcement UI isolation');
 
+// Announcement artwork loads automatically at the top; banner includes a megaphone.
+w.eval("state.view='student';state.pub.reservationPaused=false;state.pub.announcements=[{id:'auto-image',title:'자동 이미지 공지',text:'본문',createdAt:'2026-12-10',hasImage:true,popup:false}];window.imageCalls=0;api=async p=>{if(p.action==='announcementImage')window.imageCalls++;return {ok:true,image:'data:image/jpeg;base64,YQ=='}};paintNews();navigateStudent('news');");
+await new Promise(r=>setTimeout(r,0));
+assert.equal($('#newsBanner svg').getAttribute('aria-hidden'),'true');
+assert.match($('#newsBanner').textContent,/공지자동 이미지 공지/);
+assert.equal($('#newsList article').firstElementChild.querySelector('img').getAttribute('src'),'data:image/jpeg;base64,YQ==');
+assert.doesNotMatch($('#newsList').textContent,/첨부 이미지 보기/);
+w.eval("paintNewsList()");
+await new Promise(r=>setTimeout(r,0));assert.equal(w.imageCalls,1);
+w.eval("window.delCalls=[];window.confirm=()=>true;api=async p=>{window.delCalls.push(p.action);return {ok:true,announcementSupport:true,announcements:p.action==='deleteAnnouncement'?[]:[{id:'delete-ui',title:'삭제 테스트',text:'본문',hasImage:false,popup:false}],reservationPaused:true}};");
+await w.eval("enterOperator('test-operator')");
+$('#newsAdminList button[aria-label="삭제 테스트 공지 삭제"]').click();await new Promise(r=>setTimeout(r,0));
+assert.deepEqual(Array.from(w.delCalls),['announcementAdmin','deleteAnnouncement']);
+assert.match($('#newsAdminList').textContent,/등록된 공지가 없습니다/);
+assert.equal(w.eval('state.pub.reservationPaused'),true);
+console.log('PASS automatic announcement artwork, megaphone banner and operator deletion UI');
 dom.window.close();reloaded.window.close();
 console.log('PASS DOM initialization, school toggle/defaults, court conflict UI, exact copy, three-attempt warning, countdown, persisted reload, expiry, screen privacy and escaped names');
 })().catch(e=>{console.error(e);process.exit(1)});

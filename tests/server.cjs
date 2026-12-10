@@ -375,3 +375,16 @@ console.log('PASS announcement history, image, authentication, acknowledgment gu
 props.delete('ADMIN_LOGIN_STATE');
 assert.equal(raw({action:'admin',password:'test-only-secret',date:'2026-11-20',dates:[]}).ok,true);
 console.log('PASS independent teacher and operator authentication and server authorization');
+
+// Deletion is operator-only, clears image and retains the independent gate and other records.
+props.delete('ADMIN_LOGIN_STATE');
+const secondNews=raw({action:'publishAnnouncement',...annPw,title:'남길 공지',text:'내용',popup:false,pause:true});
+assert.equal(secondNews.ok,true);
+assert.match(raw({action:'deleteAnnouncement',password:'test-only-secret',id:ann.announcements[0].id}).error,/권한/);
+assert.equal(raw({action:'deleteAnnouncement',...annPw,id:'missing'}).ok,false);
+const deletedNews=raw({action:'deleteAnnouncement',...annPw,id:ann.announcements[0].id});
+assert.equal(deletedNews.ok,true);assert.equal(deletedNews.reservationPaused,true);
+assert.deepEqual(Array.from(deletedNews.announcements,n=>n.title),['남길 공지']);
+assert.equal(raw({action:'announcementImage',id:ann.announcements[0].id}).ok,false);
+assert.deepEqual(raw({action:'public'}).regulations,originalRules);
+console.log('PASS operator-only announcement deletion preserves other records and gate');

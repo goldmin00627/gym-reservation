@@ -117,7 +117,7 @@ function route_(p) {
       ruleChallenge: handleRuleChallenge_, teamStatus: handleTeamStatus_, teamConsent: handleTeamConsent_, public: handlePublic_, checkBan: handleCheckBan_, reserve: handleReserve_,
       lookup: handleLookup_, cancel: handleCancel_, updateMembers: handleUpdateMembers_,
       login: handleLogin_, admin: handleAdmin_, adminCancel: handleAdminCancel_, inspection: handleInspection_,
-      announcementImage: announcementImage_, announcementAdmin: announcementAdmin_, publishAnnouncement: publishAnnouncement_, setMaintenance: setMaintenance_, setPopup: setPopup_, saveSettings: handleSaveSettings_, addBan: handleAddBan_, liftBan: handleLiftBan_, setClosed: handleSetClosed_
+      announcementImage: announcementImage_, announcementAdmin: announcementAdmin_, publishAnnouncement: publishAnnouncement_, setMaintenance: setMaintenance_, setPopup: setPopup_, deleteAnnouncement: deleteAnnouncement_, saveSettings: handleSaveSettings_, addBan: handleAddBan_, liftBan: handleLiftBan_, setClosed: handleSetClosed_
     };
     const fn = handlers[p && p.action];
     if (!Object.prototype.hasOwnProperty.call(handlers, p && p.action)) throw new Error('알 수 없는 요청입니다.');
@@ -1045,3 +1045,12 @@ function publishAnnouncement_(p){
 }
 function setMaintenance_(p){checkPassword_(p.password,'operator');if(typeof p.paused!=='boolean')throw new Error('중단 여부를 선택하세요.');writeText_('전체공지',2,[p.paused?'paused':'open',p.paused?(String(p.reason||'').trim().slice(0,100)||'체육관 사용 승인 전입니다.'):'']);return {ok:true,...annPublic_()};}
 function setPopup_(p){checkPassword_(p.password,'operator');const n=annState_().items.find(function(x){return x.id===String(p.id||'');});if(!n)throw new Error('공지를 찾을 수 없습니다.');patchRow_('전체공지',n.row,4,[p.popup===true?'1':'0']);return {ok:true,...annPublic_()};}
+
+function deleteAnnouncement_(p){
+ checkPassword_(p.password,'operator');
+ const n=annState_().items.find(function(x){return x.id===String(p.id||'');});
+ if(!n)throw new Error('공지를 찾을 수 없습니다.');
+ // Preserve all other rows and the independent reservation notice setting.
+ writeText_('전체공지',n.row,['','','','','','']);
+ return {ok:true,...annPublic_()};
+}
