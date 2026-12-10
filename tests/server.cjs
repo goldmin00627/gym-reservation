@@ -358,8 +358,9 @@ assert.match(raw({action:'announcementAdmin',password:'test-only-secret'}).error
 for(const action of ['admin','adminCancel','inspection','saveSettings','addBan','liftBan','setClosed'])assert.match(raw({action,...annPw}).error,/권한/,action);
 for(const action of ['publishAnnouncement','setMaintenance','setPopup'])assert.match(raw({action,password:'test-only-secret'}).error,/권한/,action);
 const originalRules=raw({action:'public'}).regulations;
-const ann=raw({action:'publishAnnouncement',...annPw,title:'승인 전 안내',text:'실제 웹앱 사용',popup:true,pause:true,image:'data:image/jpeg;base64,YQ=='});
-assert.equal(ann.ok,true,ann.error);assert.equal(ann.reservationPaused,true);
+const ann=raw({action:'publishAnnouncement',...annPw,title:'승인 전 안내',text:'실제 웹앱 사용',popup:false,pause:true,image:'data:image/jpeg;base64,YQ=='});
+assert.equal(ann.ok,true,ann.error);assert.equal(ann.reservationPaused,true);assert.equal(ann.announcements[0].popup,false);
+for(const [popup,pause] of [[true,true],[false,false]])assert.match(raw({action:'publishAnnouncement',...annPw,title:'잘못된 옵션',text:'내용',popup,pause}).error,/하나만/);
 assert.equal(ann.announcements[0].title,'승인 전 안내');assert.equal(ann.announcements[0].image,undefined);
 assert.equal(raw({action:'announcementImage',id:ann.announcements[0].id}).image,'data:image/jpeg;base64,YQ==');
 assert.match(raw({action:'reserve'}).error,/사용해보기/);
@@ -405,5 +406,6 @@ assert.equal(raw({action:'setMaintenance',...annPw,paused:true,noticeId:'missing
 const fallback=raw({action:'deleteAnnouncement',...annPw,id:selected.pauseNoticeId});
 assert.equal(fallback.reservationPaused,true);assert.equal(fallback.pauseNoticeId,selected.pauseNoticeId);
 assert.equal(fallback.announcements.length,0);
-assert.equal(raw({action:'setMaintenance',...annPw,paused:false}).pauseVersion,'');
+assert.match(raw({action:'setMaintenance',...annPw,paused:false,expectedVersion:'old'}).error,/변경/);
+assert.equal(raw({action:'setMaintenance',...annPw,paused:false,expectedVersion:fallback.pauseVersion}).pauseVersion,'');
 console.log('PASS required notice identity, independent ordinary notices, reactivation and deleted-notice fallback');

@@ -1046,6 +1046,7 @@ function announcementImage_(p){const n=annState_().items.find(function(x){return
 function announcementAdmin_(p){checkPassword_(p.password,'operator');return {ok:true,...annPublic_()};}
 function publishAnnouncement_(p){
  checkPassword_(p.password,'operator');
+ if(typeof p.popup!=='boolean'||typeof p.pause!=='boolean'||p.popup===p.pause)throw new Error('게시 옵션을 하나만 선택하세요.');
  const title=String(p.title||'').trim(), body=String(p.text||'').trim(), image=String(p.image||'');
  if(!title||title.length>100||!body||body.length>3000)throw new Error('제목 1~100자, 내용 1~3000자를 입력하세요.');
  if(image&&(image.length>240000||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(image)))throw new Error('공지 이미지 형식 또는 크기를 확인하세요.');
@@ -1057,6 +1058,7 @@ function publishAnnouncement_(p){
 function setMaintenance_(p){
  checkPassword_(p.password,'operator');
  if(typeof p.paused!=='boolean')throw new Error('중단 여부를 선택하세요.');
+ if(!p.paused&&p.expectedVersion!==undefined&&String(p.expectedVersion)!==annState_().version)throw new Error('필수 안내가 변경되었습니다. 공지 화면을 다시 열어 확인하세요.');
  const id=String(p.noticeId||''),notice=p.paused&&id?annState_().items.find(function(n){return n.id===id;}):null;
  if(p.paused&&id&&!notice)throw new Error('선택한 필수 공지를 찾을 수 없습니다.');
  const reason=notice?notice.title:(String(p.reason||'').trim().slice(0,100)||'체육관 사용 승인 전입니다.');

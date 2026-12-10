@@ -71,6 +71,8 @@
   button:not(:disabled):not([aria-disabled="true"]):active, button.ui-pressed:not(:disabled):not([aria-disabled="true"]) { transform:scale(.97);filter:brightness(.85);box-shadow:inset 0 0 0 2px rgb(var(--brand) / .65); }
   button:disabled,button[aria-disabled="true"] { cursor:not-allowed; }
   button[aria-busy="true"] { cursor:progress;opacity:.72; }
+  .news-option:has(input:checked) { border-color:rgb(var(--brand));background:rgb(var(--brandsoft)); }
+  .news-option:has(input:disabled) { opacity:.65;cursor:not-allowed; }
   #newsDialog { position:fixed;inset:0;margin:auto;max-width:calc(100vw - 24px);overscroll-behavior:contain; }
   #newsDialog::backdrop { background:rgba(0,0,0,.68); }
   #newsDialog [hidden] { display:none!important; }
@@ -490,13 +492,8 @@ html,body{min-width:0;width:100%}button,input,textarea,select{touch-action:manip
     </form>
   </main>
   <main id="viewOperator" class="hidden"><section class="rounded-[28px] bg-card p-5 sm:p-7"><p class="text-[13px] font-bold text-brand">어드민 · 공지 운영</p><h2 class="mt-1 text-[24px] font-bold">전체 공지 관리</h2><p class="mt-2 text-[14px] text-sub">공지 작성, 팝업 관리 및 예약 안내 설정 전용 화면입니다. 학생 예약 명단과 점검 기록은 선생님 관리자 페이지에서만 열 수 있습니다.</p></section>
-    <section class="mt-3 rounded-[28px] bg-card p-5 sm:p-7" aria-label="예약 운영 설정">
-      <div class="flex flex-wrap items-center justify-between gap-3"><div><h3 class="text-[17px] font-bold">예약 운영 상태</h3><p id="newsAdminStatus" class="mt-1 text-[14px] font-bold text-brand" role="status"></p></div><button id="btnToggleGate" type="button" class="min-h-12 rounded-xl bg-field px-4 py-3 font-bold">예약 안내 활성화 / 해제</button></div>
-      <p class="mt-3 text-[13px] text-sub">예약 안내를 켜면 학생은 필수 공지 맨 아래의 웹앱 사용해보기 버튼을 눌러야 기존 웹앱을 사용할 수 있습니다.</p>
-      <label class="mt-3 block text-[13px] font-bold">필수 이용 안내에 표시할 공지<select id="newsGateNotice" class="field"><option value="">기본 이용 안내</option></select></label><p id="newsActionStatus" class="mt-2 min-h-5 text-[13px] font-bold text-sub" role="status" aria-live="polite"></p>
-    </section>
     <section class="mt-3 rounded-[28px] bg-card p-5 sm:p-7" aria-label="새 공지 작성">
-      <h3 class="text-[20px] font-extrabold">새 공지 작성</h3><p class="mt-1 text-[13px] text-sub">제목과 내용을 작성하고 필요한 경우 이미지를 첨부하세요.</p>
+      <h3 class="text-[20px] font-extrabold">새 공지 작성</h3><p class="mt-1 text-[13px] text-sub">제목과 내용을 작성하고 필요한 경우 이미지를 첨부하세요.</p><p id="newsAdminStatus" class="mt-2 text-[13px] font-semibold text-sub" role="status" aria-live="polite"></p>
       <div class="mt-5 grid gap-5 sm:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <div class="min-w-0 space-y-4">
           <label class="block"><span class="flex justify-between text-[14px] font-bold"><span>공지 제목 <span class="text-brand">*</span></span><span id="newsTitleCount" class="font-normal text-mute">0/100</span></span><input id="newsTitle" class="field mt-2 w-full" maxlength="100" placeholder="예: 체육관 예약 웹앱 운영 안내"></label>
@@ -505,19 +502,19 @@ html,body{min-width:0;width:100%}button,input,textarea,select{touch-action:manip
         <div class="min-w-0 space-y-3"><div class="rounded-2xl bg-field p-4">
           <label for="newsFile" class="block text-[14px] font-bold">첨부 이미지 <span class="font-normal text-mute">(선택)</span></label><p class="mt-1 text-[12px] text-sub">JPG · PNG · WebP / 최대 10MB</p>
           <input id="newsFile" type="file" accept="image/jpeg,image/png,image/webp" class="mt-3 block w-full text-[13px] file:mr-2 file:rounded-lg file:border-0 file:bg-brand file:px-3 file:py-2 file:font-bold file:text-white">
-          <div id="newsPreviewEmpty" class="mt-3 rounded-xl border border-dashed border-current/20 p-5 text-center text-[13px] text-mute">이미지 미리보기<br>공지 맨 위에 표시됩니다.</div>
+          <div id="newsPreviewEmpty" class="mt-3 rounded-xl border border-dashed border-current/20 p-5 text-center text-[13px] text-mute">이미지 미리보기<br>공지 제목 바로 아래에 표시됩니다.</div>
           <img id="newsPreview" class="mt-3 hidden w-full rounded-xl object-contain" alt="첨부 이미지 미리보기">
           <button id="newsRemoveImage" type="button" class="mt-2 hidden text-[13px] font-bold text-sub underline">이미지 제거</button>
         </div>
-        <div class="space-y-3 rounded-2xl bg-field p-4"><h4 class="text-[14px] font-bold">게시 옵션</h4>
-          <label class="flex items-start gap-3"><input id="newsPopup" class="mt-1 h-4 w-4 shrink-0 accent-blue-500" type="checkbox" checked><span class="text-[14px] font-bold">접속 시 일반 공지 팝업<span class="mt-1 block text-[12px] font-normal text-sub">X로 닫을 수 있는 일반 공지입니다.</span></span></label>
-          <label class="flex items-start gap-3"><input id="newsPause" class="mt-1 h-4 w-4 shrink-0 accent-blue-500" type="checkbox"><span class="text-[14px] font-bold">예약 안내 활성화<span class="mt-1 block text-[12px] font-normal text-sub">이 공지가 필수 안내로 표시됩니다. X로 닫을 수 없고 사용해보기 버튼으로만 학생 화면에 진입합니다.</span></span></label>
-        </div></div>
+        <fieldset class="space-y-3 rounded-2xl bg-field p-4"><legend class="px-1 text-[14px] font-bold">게시 옵션 · 1개 선택</legend>
+          <label class="news-option flex cursor-pointer items-start gap-3 rounded-xl border-2 border-transparent bg-card p-3"><input id="newsPopup" name="newsPublishMode" value="ordinary" class="mt-1 h-5 w-5 shrink-0 accent-blue-500" type="radio" checked required><span class="text-[14px] font-bold">접속 시 일반 공지 팝업<span class="mt-1 block text-[12px] font-normal text-sub">X로 닫을 수 있습니다. 기존 필수 안내에는 영향을 주지 않습니다.</span></span></label>
+          <label class="news-option flex cursor-pointer items-start gap-3 rounded-xl border-2 border-transparent bg-card p-3"><input id="newsPause" name="newsPublishMode" value="required" class="mt-1 h-5 w-5 shrink-0 accent-blue-500" type="radio" required><span class="text-[14px] font-bold">예약 안내 활성화<span class="mt-1 block text-[12px] font-normal text-sub">X 없이 필수 공지가 표시되며, 사용해보기 버튼으로만 학생 화면에 진입합니다.</span></span></label>
+        </fieldset></div>
       </div>
       <p id="newsComposeStatus" class="mt-3 text-[13px] text-sub" role="status"></p>
       <button id="btnPublishNews" type="button" class="mt-3 min-h-12 w-full rounded-xl bg-brand p-3 text-[16px] font-extrabold text-white disabled:opacity-50">공지 등록</button>
     </section>
-    <section class="mt-3 rounded-[28px] bg-card p-5 sm:p-7" aria-label="등록된 공지"><div class="flex items-center justify-between"><h3 class="text-[19px] font-bold">등록된 공지</h3><span id="newsAdminCount" class="text-[13px] text-mute">0개</span></div><p class="mt-1 text-[13px] text-sub">팝업 설정을 변경하거나 필요 없는 공지를 삭제할 수 있습니다.</p><div id="newsAdminList" class="mt-4 space-y-3"></div></section>
+    <section class="mt-3 rounded-[28px] bg-card p-5 sm:p-7" aria-label="등록된 공지"><div class="flex items-center justify-between"><h3 class="text-[19px] font-bold">등록된 공지</h3><span id="newsAdminCount" class="text-[13px] text-mute">0개</span></div><p class="mt-1 text-[13px] text-sub">현재 필수 안내는 해당 공지에서 해제할 수 있습니다. 일반 공지는 팝업 설정을 변경하거나 삭제할 수 있습니다.</p><p id="newsActionStatus" class="mt-2 min-h-5 text-[13px] font-bold text-sub" role="status" aria-live="polite"></p><div id="newsAdminList" class="mt-4 space-y-3"></div></section>
   </main>
 </div>
 
@@ -2973,6 +2970,9 @@ function newsImage(n){
   }
   return newsImageCache.get(n.id);
 }
+function releaseNoticeButton(version){
+ const b=document.createElement('button');b.type='button';b.className='press min-h-11 rounded-xl bg-brand px-3 font-bold text-[13px] text-white';b.textContent='필수 안내 해제';b.dataset.releaseNotice='true';b.onclick=()=>{if(window.confirm('필수 이용 안내를 해제할까요? 공지 기록은 남고 학생은 사용해보기 버튼 없이 접속할 수 있습니다.'))newsAdminAction({action:'setMaintenance',paused:false,expectedVersion:version||''},b);else{el.newsActionStatus.textContent='안내 해제를 취소했습니다.';toast('안내 해제를 취소했습니다.');}};return b;
+}
 function newsCard(n,admin=false){
  const card=document.createElement('article');card.className='overflow-hidden rounded-2xl bg-field';
  const content=document.createElement('div');content.className='p-4 sm:p-5';
@@ -2989,7 +2989,7 @@ function newsCard(n,admin=false){
    const badge=document.createElement('span');badge.className='mr-auto text-[12px] font-bold text-sub';badge.textContent=active?'현재 필수 안내':n.popup?'일반 팝업 사용 중':'일반 팝업 꺼짐';
    const popup=document.createElement('button');popup.type='button';popup.className='press min-h-11 rounded-xl bg-card px-3 font-bold text-[13px]';popup.textContent=n.popup?'팝업 끄기':'팝업 켜기';popup.onclick=()=>newsAdminAction({action:'setPopup',id:n.id,popup:!n.popup},popup);
    const del=document.createElement('button');del.type='button';del.className='press min-h-11 rounded-xl bg-red-600 px-3 font-bold text-[13px] text-white';del.textContent='삭제';del.setAttribute('aria-label',n.title+' 공지 삭제');del.onclick=()=>{if(window.confirm('이 공지를 삭제할까요? 삭제한 공지는 복구할 수 없으며 예약 안내 설정은 유지됩니다.'))newsAdminAction({action:'deleteAnnouncement',id:n.id},del);else{el.newsActionStatus.textContent='공지 삭제를 취소했습니다.';toast('공지 삭제를 취소했습니다.');}};
-   actions.append(badge,popup,del);content.append(actions);
+   actions.append(badge,active?releaseNoticeButton(state.operator.data.pauseVersion):popup,del);content.append(actions);
  }
  return card;
 }
@@ -3014,7 +3014,7 @@ function syncNewsDialog(allowOrdinary=true){
  else if(el.newsDialog.open&&newsDialogMode==='required'){closeNewsDialog();if(!allowOrdinary)return;}
  if(!required){
    if(el.newsDialog.open||!allowOrdinary)return;
-   n=(state.pub.announcements||[]).find(x=>x.popup&&!shownNews.has(x.id));
+   n=(state.pub.announcements||[]).find(x=>x.popup&&!(state.pub.reservationPaused&&x.id===state.pub.pauseNoticeId)&&!shownNews.has(x.id));
    if(!n)return;mode='ordinary';key=n.id;
  }
  if(el.newsDialog.open&&newsDialogMode===mode&&newsDialogKey===key)return;
@@ -3077,19 +3077,18 @@ el.btnExitPreview.onclick=()=>{previewAccepted=false;acceptedPauseVersion='';pai
 function setNewsControlState(){
  const session=state.operator,d=session?.data||{},busy=!!(session?.busy||session?.composing);
  el.btnPublishNews.disabled=!d.announcementSupport||busy;
- el.btnToggleGate.disabled=!d.announcementSupport||busy;
- el.newsGateNotice.disabled=!d.announcementSupport||busy||!!d.reservationPaused;
+ el.newsPopup.disabled=!d.announcementSupport||busy;
+ el.newsPause.disabled=!d.announcementSupport||busy;
  el.newsAdminList.querySelectorAll('button').forEach(b=>{b.disabled=busy||!d.announcementSupport;});
 }
 function paintNewsAdmin(){
  const d=state.operator?.data||{},list=d.announcements||[];
- el.newsAdminStatus.textContent=!d.announcementSupport?'최신 Apps Script 배포 필요':d.reservationPaused?'예약 안내 활성화 · 실제 앱 사용해보기 허용':'정상 운영';
- el.btnToggleGate.textContent=d.reservationPaused?'예약 안내 해제':'예약 안내 활성화';
- const previous=el.newsGateNotice.value;el.newsGateNotice.replaceChildren(new Option('기본 이용 안내',''));
- list.forEach(n=>el.newsGateNotice.append(new Option(n.title,n.id)));
- if(d.reservationPaused)el.newsGateNotice.value=list.some(n=>n.id===d.pauseNoticeId)?d.pauseNoticeId:'';
- else el.newsGateNotice.value=list.some(n=>n.id===previous)?previous:(list[0]?.id||'');
+ el.newsAdminStatus.textContent=!state.operator?.data?'공지를 불러오는 중…':!d.announcementSupport?'최신 Apps Script 배포 필요':'';
  el.newsAdminCount.textContent=list.length+'개';el.newsAdminList.replaceChildren(...list.map(n=>newsCard(n,true)));if(!list.length)el.newsAdminList.textContent='등록된 공지가 없습니다.';
+ // Keep a recovery action for older/deleted required notices; never silently reopen reservations.
+ if(d.reservationPaused&&!list.some(n=>n.id===d.pauseNoticeId)){
+   const card=document.createElement('article');card.className='rounded-2xl bg-field p-4';const t=document.createElement('h4');t.className='font-bold';t.textContent='기존 필수 안내';const p=document.createElement('p');p.className='my-2 text-[13px] text-sub';p.textContent='원본 공지가 없지만 필수 안내는 유지 중입니다.';card.append(t,p,releaseNoticeButton(d.pauseVersion));el.newsAdminList.prepend(card);
+ }
  setNewsControlState();
 }
 async function newsAdminAction(p,trigger){
@@ -3102,26 +3101,26 @@ async function newsAdminAction(p,trigger){
    if(!state.pub.reservationPaused||acceptedPauseVersion!==currentPauseVersion()){previewAccepted=false;acceptedPauseVersion='';}
    paintNewsAdmin();paintNews(false);el.newsActionStatus.textContent=messages[1];toast(messages[1]);return true;
  }catch(e){if(state.view==='operator'&&state.operator===session){el.newsActionStatus.textContent=e.message;toast(e.message,'error');if(e.code==='ADMIN_LOGIN')exitAdmin(e.message);}return false;}
- finally{session.busy=false;if(trigger){trigger.removeAttribute('aria-busy');if(trigger.isConnected&&trigger!==el.btnToggleGate)trigger.textContent=label;}if(state.view==='operator'&&state.operator===session){if(trigger===el.btnToggleGate)el.btnToggleGate.textContent=session.data.reservationPaused?'예약 안내 해제':'예약 안내 활성화';setNewsControlState();}}
+ finally{session.busy=false;if(trigger){trigger.removeAttribute('aria-busy');if(trigger.isConnected)trigger.textContent=label;}if(state.view==='operator'&&state.operator===session)setNewsControlState();}
 }
 async function compressNews(file){if(!file)return '';if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024)throw Error('10MB 이하 JPEG·PNG·WebP 파일을 선택하세요.');const u=URL.createObjectURL(file);try{const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('이미지를 읽지 못했습니다.'));img.src=u;});const c=document.createElement('canvas'),ratio=Math.min(1,1000/Math.max(img.width,img.height));c.width=Math.max(1,Math.round(img.width*ratio));c.height=Math.max(1,Math.round(img.height*ratio));const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height);for(const q of [.82,.65,.45,.3]){const data=c.toDataURL('image/jpeg',q);if(data.length<=240000)return data;}throw Error('더 작은 이미지를 선택하세요.');}finally{URL.revokeObjectURL(u);}}
 let newsPreviewUrl='';
 function updateNewsCounts(){el.newsTitleCount.textContent=el.newsTitle.value.length+'/100';el.newsTextCount.textContent=el.newsText.value.length+'/3000';}
 function clearNewsPreview(){if(newsPreviewUrl)URL.revokeObjectURL(newsPreviewUrl);newsPreviewUrl='';el.newsPreview.removeAttribute('src');el.newsPreview.classList.add('hidden');el.newsPreviewEmpty.classList.remove('hidden');el.newsRemoveImage.classList.add('hidden');}
-function resetNewsComposer(){el.newsTitle.value='';el.newsText.value='';el.newsFile.value='';el.newsPopup.checked=true;el.newsPause.checked=false;el.newsComposeStatus.textContent='';el.btnPublishNews.textContent='공지 등록';el.btnPublishNews.removeAttribute('aria-busy');clearNewsPreview();updateNewsCounts();}
+function resetNewsComposer(){el.newsTitle.value='';el.newsText.value='';el.newsFile.value='';el.newsPopup.checked=true;el.newsComposeStatus.textContent='';el.btnPublishNews.textContent='공지 등록';el.btnPublishNews.removeAttribute('aria-busy');clearNewsPreview();updateNewsCounts();}
 el.newsTitle.addEventListener('input',updateNewsCounts);el.newsText.addEventListener('input',updateNewsCounts);
 el.newsFile.addEventListener('change',()=>{clearNewsPreview();el.newsComposeStatus.textContent='';const file=el.newsFile.files[0];if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10*1024*1024){el.newsFile.value='';el.newsComposeStatus.textContent='10MB 이하 JPG·PNG·WebP 이미지를 선택하세요.';return;}newsPreviewUrl=URL.createObjectURL(file);el.newsPreview.src=newsPreviewUrl;el.newsPreview.classList.remove('hidden');el.newsPreviewEmpty.classList.add('hidden');el.newsRemoveImage.classList.remove('hidden');});
 el.newsRemoveImage.onclick=()=>{el.newsFile.value='';clearNewsPreview();el.newsComposeStatus.textContent='첨부 이미지를 제거했습니다.';toast('첨부 이미지를 제거했습니다.');};
 el.btnPublishNews.onclick=async()=>{
  const session=state.operator;if(state.view!=='operator'||!session?.data||session.busy||session.composing)return;
  const title=el.newsTitle.value.trim(),body=el.newsText.value.trim(),file=el.newsFile.files[0],popup=el.newsPopup.checked,pause=el.newsPause.checked;
+ if(popup===pause){el.newsComposeStatus.textContent='게시 옵션을 하나만 선택하세요.';return;}
  if(!title||!body){el.newsComposeStatus.textContent='제목과 내용을 모두 입력하세요.';(!title?el.newsTitle:el.newsText).focus();return;}
  session.composing=true;el.btnPublishNews.textContent='공지 등록 중…';el.btnPublishNews.setAttribute('aria-busy','true');el.newsComposeStatus.textContent='공지를 등록하고 있습니다.';setNewsControlState();
- try{const image=await compressNews(file);if(state.view!=='operator'||state.operator!==session)return;if(await newsAdminAction({action:'publishAnnouncement',title,text:body,image,popup,pause})){resetNewsComposer();el.newsComposeStatus.textContent='공지가 등록되었습니다.';}else if(state.operator===session){el.newsComposeStatus.textContent='등록하지 못했습니다. 위 운영 상태의 오류 메시지를 확인하세요.';}}
+ try{const image=await compressNews(file);if(state.view!=='operator'||state.operator!==session)return;if(await newsAdminAction({action:'publishAnnouncement',title,text:body,image,popup,pause})){resetNewsComposer();el.newsComposeStatus.textContent='공지가 등록되었습니다.';}else if(state.operator===session){el.newsComposeStatus.textContent='등록하지 못했습니다. 공지 관리 목록의 오류 메시지를 확인하세요.';}}
  catch(e){if(state.operator===session)el.newsComposeStatus.textContent=e.message;}
  finally{session.composing=false;if(state.operator===session){el.btnPublishNews.textContent='공지 등록';el.btnPublishNews.removeAttribute('aria-busy');setNewsControlState();}}
 };
-el.btnToggleGate.onclick=()=>newsAdminAction({action:'setMaintenance',paused:!state.operator?.data?.reservationPaused,noticeId:el.newsGateNotice.value,reason:'체육관 사용 승인 전입니다.'},el.btnToggleGate);
 applyTeamLink();
 renderMode();
 renderLockButton();
