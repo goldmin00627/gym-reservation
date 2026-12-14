@@ -253,6 +253,8 @@ assert.equal($('#regulationRows').children.length,2);$('#regulationRows textarea
 $('#btnAddRegulation').click();assert.equal($('#regulationRows').children.length,2);
 assert.equal($('#regulationRows input').checked,true);
 // Teacher settings edits are local until explicit save, and all cards survive navigation.
+// Flush queued hashchange from the deep-link scenario before entering a different role.
+w.history.replaceState(null,'','/');await new Promise(r=>setTimeout(r,0));
 w.eval("state.view='admin';state.admin.pw='test-teacher';state.admin.data={restCapacity:30,notices:[{size:'short',text:'삭제 대상'},{size:'long',text:'남길 공지'}],regulations:[{id:'t1',text:'첫 문구',typing:true},{id:'t2',text:'둘째 문구',typing:false},{id:'t3',text:'셋째 문구',typing:false}]};fillSettings();window.settingsWrites=[];api=async p=>{if(p.action==='saveSettings'){window.settingsWrites.push(p);return {ok:true,settings:{notices:p.notices,restCapacity:p.restCapacity,regulations:p.regulations}};}return {ok:true,text:'첫 문구',token:'t',expiresAt:Date.now()+600000};};");
 $('#noticeRows [data-act="del"] svg path').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
 assert.equal($('#noticeRows').children.length,1);assert.match($('#noticeEditStatus').textContent,/삭제/);assert.match($('#settingsDirtyStatus').textContent,/저장되지 않은/);assert.equal(w.settingsWrites.length,0);
