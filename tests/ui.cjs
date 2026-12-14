@@ -252,6 +252,23 @@ w.eval("state.admin.data={restCapacity:30,notices:[],regulations:[{id:'t1',text:
 assert.equal($('#regulationRows').children.length,2);$('#regulationRows textarea').value='수정된 규정';$('#regulationRows').children[1].querySelector('button').click();assert.equal($('#regulationRows').children.length,1);
 $('#btnAddRegulation').click();assert.equal($('#regulationRows').children.length,2);
 assert.equal($('#regulationRows input').checked,true);
+// Teacher settings edits are local until explicit save, and all cards survive navigation.
+w.eval("state.view='admin';state.admin.pw='test-teacher';state.admin.data={restCapacity:30,notices:[{size:'short',text:'삭제 대상'},{size:'long',text:'남길 공지'}],regulations:[{id:'t1',text:'첫 문구',typing:true},{id:'t2',text:'둘째 문구',typing:false},{id:'t3',text:'셋째 문구',typing:false}]};fillSettings();window.settingsWrites=[];api=async p=>{if(p.action==='saveSettings'){window.settingsWrites.push(p);return {ok:true,settings:{notices:p.notices,restCapacity:p.restCapacity,regulations:p.regulations}};}return {ok:true,text:'첫 문구',token:'t',expiresAt:Date.now()+600000};};");
+$('#noticeRows [data-act="del"] svg path').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+assert.equal($('#noticeRows').children.length,1);assert.match($('#noticeEditStatus').textContent,/삭제/);assert.match($('#settingsDirtyStatus').textContent,/저장되지 않은/);assert.equal(w.settingsWrites.length,0);
+assert.equal($('#regPosition').textContent,'1 / 3');$('#regNext').click();assert.equal($('#regPosition').textContent,'2 / 3');
+$('#regulationRows').children[1].querySelector('textarea').value='둘째 수정';
+$('#regulationRows').children[1].querySelector('textarea').dispatchEvent(new w.Event('input',{bubbles:true}));
+$('#regJump').value='2';$('#regJump').dispatchEvent(new w.Event('change'));assert.equal($('#regPosition').textContent,'3 / 3');
+$('#regulationRows').children[2].querySelector('button').click();assert.equal($('#regPosition').textContent,'2 / 2');
+w.eval("setAdminTab('res');setAdminTab('settings')");
+assert.equal($('#noticeRows').children.length,1);assert.equal($('#regulationRows').children[1].querySelector('textarea').value,'둘째 수정');
+$('#panelSettings').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,0));
+assert.equal(w.settingsWrites.length,1);assert.equal(w.settingsWrites[0].notices.length,1);assert.equal(w.settingsWrites[0].notices[0].text,'남길 공지');assert.equal(w.settingsWrites[0].regulations.length,2);assert.equal(w.settingsWrites[0].regulations[1].text,'둘째 수정');assert.match($('#settingsDirtyStatus').textContent,/서버 저장 완료/);
+$('#noticeRows [data-act="del"]').click();assert.equal($('#noticeRows').children.length,0);assert.equal($('#noticeEmpty').classList.contains('hidden'),false);assert.equal(w.settingsWrites.length,1);
+w.eval("api=async p=>{if(p.action==='saveSettings')throw Error('저장 실패 테스트');return {ok:true}};");
+$('#panelSettings').dispatchEvent(new w.Event('submit',{bubbles:true,cancelable:true}));await new Promise(r=>setTimeout(r,0));assert.equal($('#noticeRows').children.length,0);assert.match($('#settingsError').textContent,/저장 실패 테스트/);assert.match($('#settingsDirtyStatus').textContent,/저장되지 않은/);
+console.log('PASS teacher notice immediate removal, dirty state, carousel navigation, tab draft preservation and explicit save/error');
 console.log('PASS native-share payload privacy/cancel/fallback, deep link prefill, server-issued prompt and editable typing-rule rows');
 
 // Operator has its own screen and only calls the announcement API.

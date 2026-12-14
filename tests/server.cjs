@@ -345,6 +345,14 @@ assert.equal(raw({action:'saveSettings',password:'test-only-secret',restCapacity
 assert.deepEqual(JSON.parse(JSON.stringify(raw({action:'public'}).regulations)),customRules,'older settings writes preserve managed rules');
 const expiredParts=editedChallenge.token.split('.');expiredParts[2]='1';
 assert.equal(raw({...challenged,ruleText:editedChallenge.text,ruleChallenge:expiredParts.join('.')}).ok,false);
+const teacherNoticeFixture=[{size:'short',text:'삭제 테스트'},{size:'long',text:'유지 테스트'}];
+assert.equal(raw({action:'saveSettings',password:'test-only-secret',restCapacity:30,notices:teacherNoticeFixture,regulations:customRules}).ok,true);
+assert.equal(memberClient.route_({action:'public'}).notices.length,2);
+assert.equal(raw({action:'saveSettings',password:'test-only-secret',restCapacity:30,notices:[teacherNoticeFixture[1]],regulations:customRules}).ok,true);
+assert.deepEqual(JSON.parse(JSON.stringify(memberClient.route_({action:'public'}).notices)),[teacherNoticeFixture[1]]);
+assert.equal(raw({action:'saveSettings',password:'test-only-secret',restCapacity:30,notices:[],regulations:customRules}).ok,true);
+assert.equal(memberClient.route_({action:'public'}).notices.length,0);
+console.log('PASS teacher notice deletion persists to other clients only through saveSettings, including empty list');
 console.log('PASS 4 exact supplied typing rules +25 guides, authenticated CRUD, minimum one challenge, shared persistence, signed/scope/expiry checks, exact whitespace and changed-rule invalidation');
 
 // Announcement history, server-side notice acknowledgement, same live storage.

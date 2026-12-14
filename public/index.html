@@ -73,6 +73,15 @@
   button[aria-busy="true"] { cursor:progress;opacity:.72; }
   .news-option:has(input:checked) { border-color:rgb(var(--brand));background:rgb(var(--brandsoft)); }
   .news-option:has(input:disabled) { opacity:.65;cursor:not-allowed; }
+  /* Teacher settings: native horizontal swipe, one editable rule per card. */
+  #regulationRows { display:flex;gap:12px;position:relative;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:thin;touch-action:pan-x pan-y;padding:2px 2px 10px; }
+  #regulationRows > [data-regulation-id] { flex:0 0 calc(100% - 20px);min-width:0;box-sizing:border-box;scroll-snap-align:start;scroll-snap-stop:always; }
+  #regulationRows > [data-regulation-id]:last-child { margin-right:20px; }
+  #regulationRows textarea { min-height:100px;max-height:180px;resize:vertical; }
+  #settingsSaveBar { position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:12;box-shadow:0 5px 24px rgba(0,0,0,.22); }
+  #noticeRows .notice-row button svg { pointer-events:none; }
+  #noticeRows .notice-row button:disabled { opacity:.35; }
+  @media(prefers-reduced-motion:reduce){#regulationRows{scroll-behavior:auto;}}
   #previewLoading.in-news-dialog { position:static;inset:auto;background:none;padding:0;backdrop-filter:none; }
   #newsDialog { position:fixed;inset:0;margin:auto;max-width:calc(100vw - 24px);overscroll-behavior:contain; }
   #newsDialog::backdrop { background:rgba(0,0,0,.68); }
@@ -480,15 +489,22 @@ html,body{min-width:0;width:100%}button,input,textarea,select{touch-action:manip
       <div class="mt-3 rounded-[28px] bg-card p-5 sm:p-7">
         <h3 class="text-[17px] font-bold">공지사항</h3>
         <p class="mt-1 text-[13px] leading-relaxed text-mute">작은 바는 두 칸씩 나란히, 긴 바는 한 줄 전체에 여러 줄로 표시됩니다. 최대 10개.</p>
-        <div id="noticeRows" class="mt-4 space-y-3"></div>
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2"><span id="noticeEditCount" class="text-[13px] font-bold text-sub">0 / 10개</span><span id="noticeEditStatus" class="text-[13px] font-semibold text-brand" role="status" aria-live="polite"></span></div>
+        <div id="noticeRows" class="mt-3 space-y-3"></div><p id="noticeEmpty" class="hidden mt-3 rounded-xl bg-field p-4 text-center text-[14px] text-sub">등록된 이용 수칙이 없습니다. 아래 버튼으로 추가할 수 있습니다.</p>
         <div class="mt-3 grid grid-cols-2 gap-2">
           <button type="button" data-add="short" class="press h-12 rounded-2xl bg-brandsoft text-[14px] font-bold text-brand">작은 바 추가</button>
           <button type="button" data-add="long" class="press h-12 rounded-2xl bg-brandsoft text-[14px] font-bold text-brand">긴 바 추가</button>
         </div>
       </div>
-      <section class="mt-3 rounded-[28px] bg-card p-5 sm:p-7"><h3 class="text-[17px] font-bold">이용 규정·타이핑 문구 관리</h3><p class="mt-2 text-[14px] text-sub">문구를 수정하거나 삭제하고 새 규정을 추가할 수 있습니다. ‘타이핑 출제’를 켠 문구 중 하나가 랜덤으로 표시됩니다. 최소 1개는 출제해야 합니다. 아래 설정 저장을 눌러 반영하세요.</p><div id="regulationRows" class="mt-4 space-y-3"></div><button id="btnAddRegulation" type="button" class="press mt-3 min-h-12 w-full rounded-xl bg-brandsoft p-3 font-bold text-brand">규정·타이핑 문구 추가</button></section>
-      <p id="settingsError" class="mt-3 min-h-5 px-1 text-[13px] font-semibold text-bad" aria-live="polite"></p>
-      <button type="submit" class="press mt-1 h-14 w-full rounded-2xl bg-brand text-[17px] font-bold text-white">설정 저장</button>
+      <section class="mt-3 min-w-0 rounded-[28px] bg-card p-5 sm:p-7" aria-label="이용 규정 및 타이핑 문구">
+        <h3 class="text-[17px] font-bold">이용 규정·타이핑 문구 관리</h3><p class="mt-2 text-[14px] text-sub">좌우로 밀거나 화살표를 눌러 문구를 편집하세요. 최소 1개는 타이핑 출제에 사용해야 합니다. 변경사항은 설정 저장을 눌러 반영합니다.</p>
+        <div class="mt-4 flex items-center gap-2"><button id="regPrev" type="button" aria-label="이전 문구" class="press grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-field text-xl font-bold">‹</button><div class="min-w-0 flex-1 text-center"><p id="regPosition" class="text-[15px] font-extrabold" aria-live="polite">0 / 0</p><p id="regTypingCount" class="text-[12px] text-mute">타이핑 출제 0개</p></div><button id="regNext" type="button" aria-label="다음 문구" class="press grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-field text-xl font-bold">›</button></div>
+        <label class="mt-2 flex items-center gap-2 text-[13px] text-sub">문구 이동 <select id="regJump" aria-label="이동할 문구 선택" class="field !mt-0 min-w-0"></select></label>
+        <div id="regulationRows" class="mt-3" role="region" aria-label="좌우 스와이프 규정 카드" tabindex="0"></div><p id="regEditStatus" class="min-h-5 text-[13px] font-semibold text-brand" role="status" aria-live="polite"></p>
+        <button id="btnAddRegulation" type="button" class="press mt-2 min-h-12 w-full rounded-xl bg-brandsoft p-3 font-bold text-brand">+ 규정·타이핑 문구 추가</button>
+      </section>
+      <div id="settingsSaveBar" class="mt-3 rounded-2xl border border-line bg-card p-3"><p id="settingsDirtyStatus" class="mb-2 text-[13px] font-bold text-sub" role="status" aria-live="polite">변경사항 없음</p><p id="settingsError" class="min-h-0 text-[13px] font-semibold text-bad" aria-live="polite"></p>
+      <button id="btnSaveSettings" type="submit" class="press mt-1 h-14 w-full rounded-xl bg-brand text-[17px] font-bold text-white disabled:opacity-50">설정 저장</button></div>
       <button id="btnDemoReset" type="button" class="press mt-3 hidden h-12 w-full rounded-2xl bg-field text-[14px] font-bold text-sub">데모 데이터 처음 상태로 되돌리기</button>
     </form>
   </main>
@@ -805,16 +821,48 @@ el.btnCopyTeam.addEventListener('click',async()=>{
 });
 function applyTeamLink(){const match=location.hash.match(/^#team=([A-Fa-f0-9]{12})$/);if(match){el.teamCode.value=match[1].toUpperCase();navigateStudent('consent');}}
 window.addEventListener('hashchange',applyTeamLink);
+let regIndex=0,settingsSaving=false;
+function regulationCards(){return Array.from(el.regulationRows.children);}
+function refreshRegulationNav(rebuild=false){
+ const cards=regulationCards(),count=cards.length;
+ regIndex=Math.max(0,Math.min(regIndex,count-1));
+ const typing=cards.filter(r=>r.querySelector('input[type=checkbox]').checked).length;
+ el.regPosition.textContent=count?(regIndex+1)+' / '+count:'0 / 0';el.regTypingCount.textContent='타이핑 출제 '+typing+'개';
+ el.regPrev.disabled=settingsSaving||regIndex===0;el.regNext.disabled=settingsSaving||regIndex>=count-1;
+ el.btnAddRegulation.disabled=settingsSaving||count>=80;el.regJump.disabled=settingsSaving||!count;
+ if(rebuild){el.regJump.replaceChildren(...cards.map((row,i)=>{const opt=document.createElement('option');opt.value=String(i);opt.textContent=(i+1)+'. '+(row.querySelector('textarea').value.trim().slice(0,32)||'새 문구');return opt;}));}
+ if(count)el.regJump.value=String(regIndex);
+}
+function goRegulation(index,instant=false){
+ const cards=regulationCards();regIndex=Math.max(0,Math.min(index,cards.length-1));
+ const card=cards[regIndex];if(card){const track=el.regulationRows,left=card.offsetLeft-(cards[0]?.offsetLeft||0);if(typeof track.scrollTo==='function')track.scrollTo({left,behavior:instant||window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});else track.scrollLeft=left;}
+ refreshRegulationNav();
+}
+el.regulationRows.addEventListener('scroll',()=>{const cards=regulationCards();if(!cards.length||!el.regulationRows.clientWidth)return;const first=cards[0].offsetLeft;let best=0,dist=Infinity;cards.forEach((card,i)=>{const d=Math.abs(card.offsetLeft-first-el.regulationRows.scrollLeft);if(d<dist){best=i;dist=d;}});regIndex=best;refreshRegulationNav();},{passive:true});
+el.regulationRows.addEventListener('keydown',e=>{if(e.target!==el.regulationRows)return;if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();goRegulation(regIndex+(e.key==='ArrowRight'?1:-1));}});
+el.regPrev.onclick=()=>goRegulation(regIndex-1);el.regNext.onclick=()=>goRegulation(regIndex+1);el.regJump.onchange=()=>goRegulation(Number(el.regJump.value));
+function markSettingsDirty(message,area){
+ el.panelSettings.dataset.dirty='1';el.settingsDirtyStatus.textContent='저장되지 않은 변경사항 · 설정 저장을 눌러 반영하세요.';el.settingsDirtyStatus.className='mb-2 text-[13px] font-bold text-brand';
+ if(area&&message)area.textContent=message;
+}
+function markSettingsClean(message='변경사항 없음'){
+ delete el.panelSettings.dataset.dirty;el.settingsDirtyStatus.textContent=message;el.settingsDirtyStatus.className='mb-2 text-[13px] font-bold text-sub';
+}
 function addRegulationRow(rule={}){
  const row=document.createElement('div');row.dataset.regulationId=rule.id||('r'+(crypto.randomUUID?crypto.randomUUID().replace(/-/g,''):Math.random().toString(16).slice(2)));
- row.className='rounded-2xl bg-field p-4';
+ row.className='rounded-2xl bg-field p-4';row.setAttribute('role','group');row.setAttribute('aria-label','규정 카드');
  const label=document.createElement('label');label.className='flex items-center gap-2 text-[14px] font-bold';
  const toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=rule.typing===true;toggle.className='h-5 w-5 accent-brand';label.append(toggle,document.createTextNode('타이핑 출제'));
- const text=document.createElement('textarea');text.className='field';text.rows=2;text.maxLength=300;text.value=rule.text||'';text.setAttribute('aria-label','규정 문구');
- const remove=document.createElement('button');remove.type='button';remove.className='mt-2 min-h-11 rounded-xl bg-card px-4 font-bold text-bad';remove.textContent='문구 삭제';remove.onclick=()=>row.remove();
- row.append(label,text,remove);el.regulationRows.append(row);return row;
+ const text=document.createElement('textarea');text.className='field';text.rows=3;text.maxLength=300;text.value=rule.text||'';text.setAttribute('aria-label','규정 문구');
+ const count=document.createElement('p');count.className='mt-1 text-right text-[12px] text-mute';count.textContent=text.value.length+' / 300';
+ const remove=document.createElement('button');remove.type='button';remove.className='press mt-2 min-h-11 rounded-xl bg-card px-4 font-bold text-bad';remove.textContent='문구 삭제';
+ toggle.onchange=()=>{refreshRegulationNav();markSettingsDirty(toggle.checked?'타이핑 출제를 켰습니다.':'타이핑 출제를 껐습니다.',el.regEditStatus);};
+ text.oninput=()=>{count.textContent=text.value.length+' / 300';refreshRegulationNav(true);markSettingsDirty('문구를 수정했습니다.',el.regEditStatus);};
+ remove.onclick=()=>{const index=regulationCards().indexOf(row);row.remove();refreshRegulationNav(true);goRegulation(Math.min(index,regulationCards().length-1),true);markSettingsDirty('문구를 삭제했습니다. 저장 전에는 서버에 반영되지 않습니다.',el.regEditStatus);};
+ row.append(label,text,count,remove);el.regulationRows.append(row);return row;
 }
-el.btnAddRegulation.addEventListener('click',()=>{if(el.regulationRows.children.length>=80){el.settingsError.textContent='규정은 최대 80개까지 추가할 수 있습니다.';return;}addRegulationRow().querySelector('textarea').focus();});
+el.btnAddRegulation.addEventListener('click',()=>{if(el.regulationRows.children.length>=80){el.settingsError.textContent='규정은 최대 80개까지 추가할 수 있습니다.';return;}const row=addRegulationRow();refreshRegulationNav(true);goRegulation(regulationCards().length-1,true);row.querySelector('textarea').focus({preventScroll:true});markSettingsDirty('새 문구를 추가했습니다.',el.regEditStatus);});
+el.restCapInput.addEventListener('input',()=>markSettingsDirty());
 
 /* ---------- 날짜 (한국 시간 기준) ---------- */
 const TZ = 'Asia/Seoul';
@@ -2334,6 +2382,7 @@ function exitAdmin(msg) {
   paintNews(false);loadPublic();
   if (state.camOn && !state.photo) startCamera();
   window.scrollTo({ top: 0 });
+  delete el.panelSettings.dataset.loaded;markSettingsClean();
   if (msg) toast(msg);
 }
 function bumpIdle() {
@@ -2416,7 +2465,7 @@ function setAdminTab(tab) {
   el.panelInspect.classList.toggle('hidden', tab !== 'inspect'); el.panelInspect.classList.toggle('grid', tab === 'inspect');
   el.panelBan.classList.toggle('hidden', tab !== 'ban');
   el.panelSettings.classList.toggle('hidden', tab !== 'settings');
-  if (tab === 'settings' && state.admin.data) fillSettings();
+  if (tab === 'settings' && state.admin.data) { if(!el.panelSettings.dataset.loaded)fillSettings();else {refreshRegulationNav(true);goRegulation(regIndex,true);requestAnimationFrame(()=>el.noticeRows.querySelectorAll('textarea').forEach(fitTextarea));} }
   if (tab === 'ban') renderBanPreview();
 }
 document.querySelectorAll('[data-atab]').forEach((b) => b.addEventListener('click', () => setAdminTab(b.dataset.atab)));
@@ -2780,18 +2829,21 @@ function addNoticeRow(n = { size: 'short', text: '' }) {
   ta.value = n.text;
   ta.addEventListener('input', () => {
     if (row.dataset.size === 'short' && ta.value.includes('\n')) ta.value = ta.value.replace(/\s*\n\s*/g, ' ');
-    updateRowCount(row); fitTextarea(ta);
+    updateRowCount(row); fitTextarea(ta);markSettingsDirty('공지 내용을 수정했습니다.',el.noticeEditStatus);
   });
   ta.addEventListener('keydown', (e) => { if (e.key === 'Enter' && row.dataset.size === 'short') e.preventDefault(); });
-  row.addEventListener('click', (e) => {
-    const sizeBtn = e.target.closest('[data-size]');
-    if (sizeBtn) { setRowSize(row, sizeBtn.dataset.size); ta.focus(); return; }
-    const act = e.target.closest('[data-act]'); if (!act) return;
-    if (act.dataset.act === 'del') row.remove();
-    if (act.dataset.act === 'up' && row.previousElementSibling) row.parentNode.insertBefore(row, row.previousElementSibling);
-    if (act.dataset.act === 'down' && row.nextElementSibling) row.parentNode.insertBefore(row.nextElementSibling, row);
+  row.querySelectorAll('[data-size]').forEach(btn=>btn.addEventListener('click',()=>{
+    if(row.dataset.size===btn.dataset.size)return;setRowSize(row,btn.dataset.size);markSettingsDirty('공지 바 크기를 변경했습니다.',el.noticeEditStatus);
+  }));
+  row.querySelectorAll('[data-act]').forEach(btn=>btn.addEventListener('click',e=>{
+    e.preventDefault();
+    if(btn.dataset.act==='del'){
+      row.remove();refreshAddButtons();markSettingsDirty('공지 1개를 삭제했습니다. 저장 전에는 서버에 반영되지 않습니다.',el.noticeEditStatus);return;
+    }
+    if(btn.dataset.act==='up'&&row.previousElementSibling){row.parentNode.insertBefore(row,row.previousElementSibling);markSettingsDirty('공지를 위로 이동했습니다.',el.noticeEditStatus);}
+    if(btn.dataset.act==='down'&&row.nextElementSibling){row.parentNode.insertBefore(row.nextElementSibling,row);markSettingsDirty('공지를 아래로 이동했습니다.',el.noticeEditStatus);}
     refreshAddButtons();
-  });
+  }));
   el.noticeRows.appendChild(row);
   setRowSize(row, n.size);
   requestAnimationFrame(() => fitTextarea(ta));
@@ -2799,12 +2851,14 @@ function addNoticeRow(n = { size: 'short', text: '' }) {
   return row;
 }
 function refreshAddButtons() {
-  const full = el.noticeRows.children.length >= 10;
-  el.panelSettings.querySelectorAll('[data-add]').forEach((b) => { b.disabled = full; b.classList.toggle('opacity-40', full); });
+  const rows=Array.from(el.noticeRows.children),full=rows.length>=10;
+  el.noticeEditCount.textContent=rows.length+' / 10개';el.noticeEmpty.classList.toggle('hidden',rows.length>0);
+  rows.forEach((row,i)=>{row.querySelector('[data-act="up"]').disabled=settingsSaving||i===0;row.querySelector('[data-act="down"]').disabled=settingsSaving||i===rows.length-1;row.querySelector('[data-act="del"]').disabled=settingsSaving;row.querySelectorAll('[data-size]').forEach(b=>b.disabled=settingsSaving);});
+  el.panelSettings.querySelectorAll('[data-add]').forEach((b) => { b.disabled = settingsSaving||full; b.classList.toggle('opacity-40', full); });
 }
 el.panelSettings.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => {
   if (el.noticeRows.children.length >= 10) return;
-  addNoticeRow({ size: b.dataset.add, text: '' }).querySelector('textarea').focus();
+  addNoticeRow({ size: b.dataset.add, text: '' }).querySelector('textarea').focus();markSettingsDirty('새 공지 바를 추가했습니다.',el.noticeEditStatus);
 }));
 
 function fillSettings() {
@@ -2812,10 +2866,11 @@ function fillSettings() {
   el.restCapInput.value = d.restCapacity;
   el.regulationRows.replaceChildren();
   (d.regulations || DEFAULT_REGULATIONS).forEach(addRegulationRow);
+  regIndex=0;refreshRegulationNav(true);goRegulation(0,true);
   el.noticeRows.innerHTML = '';
   const notices = normNotices(d.notices && d.notices.length ? d.notices : (d.notices ? [] : CONFIG.DEFAULT_NOTICES));
   notices.forEach((n) => addNoticeRow(n));
-  if (!notices.length) addNoticeRow();
+  refreshAddButtons();el.noticeEditStatus.textContent='';el.regEditStatus.textContent='';markSettingsClean();
   el.settingsError.textContent = '';
   el.panelSettings.dataset.loaded = '1';
   el.btnDemoReset.classList.toggle('hidden', isConnected());
@@ -2823,6 +2878,7 @@ function fillSettings() {
 
 el.panelSettings.addEventListener('submit', async (e) => {
   e.preventDefault();
+  if(settingsSaving||state.view!=='admin'||!state.admin.pw||!el.panelSettings.dataset.loaded)return;
   el.settingsError.textContent = '';
   const restCapacity = Math.round(Number(el.restCapInput.value));
   if (!(restCapacity >= 0 && restCapacity <= 300)) { el.settingsError.textContent = '휴식 최대 인원은 0~300명 사이로 입력하세요.'; el.restCapInput.focus(); return; }
@@ -2832,17 +2888,24 @@ el.panelSettings.addEventListener('submit', async (e) => {
     .map((n) => ({ size: n.size, text: n.size === 'long' ? n.text.replace(/\n{3,}/g, '\n\n') : n.text }));
   const regulations = [...el.regulationRows.querySelectorAll('[data-regulation-id]')].map(row=>({id:row.dataset.regulationId,text:row.querySelector('textarea').value.trim(),typing:row.querySelector('input[type=checkbox]').checked}));
   if(!regulations.length || !regulations.some(r=>r.typing)){el.settingsError.textContent='타이핑 출제 문구를 최소 1개 남겨 주세요.';return;}
-  if(regulations.some(r=>!r.text || r.text.length>300 || /[\r\n]/.test(r.text))){el.settingsError.textContent='모든 규정은 줄바꿈 없이 1~300자로 입력하세요.';return;}
-  await task(undefined, async () => {
-    await api({ action: 'saveSettings', password: state.admin.pw, notices, restCapacity, regulations });
-    state.pub.regulations=regulations;ruleChallenges.reserve=null;ruleChallenges.consent=null;loadRuleChallenge('reserve');
-    toast('공지·규정·타이핑 문구를 저장했습니다.');
-    store.set('gym.public', { notices });
-    renderNotices(notices);
-    delete el.panelSettings.dataset.loaded;
-    await loadAdmin(true);
-    fillSettings();
-  }, (msg) => { el.settingsError.textContent = msg; });
+  const invalidRule=regulations.findIndex(r=>!r.text || r.text.length>300 || /[\r\n]/.test(r.text));
+  if(invalidRule>=0){el.settingsError.textContent=(invalidRule+1)+'번 규정은 줄바꿈 없이 1~300자로 입력하세요.';goRegulation(invalidRule,true);return;}
+  const pw=state.admin.pw;
+  settingsSaving=true;el.btnSaveSettings.disabled=true;el.btnSaveSettings.textContent='설정 저장 중…';el.btnSaveSettings.setAttribute('aria-busy','true');
+  el.panelSettings.querySelectorAll('input,textarea,select,button').forEach(node=>node.disabled=true);
+  try{
+    const response=await api({action:'saveSettings',password:pw,notices,restCapacity,regulations});
+    if(state.view!=='admin'||state.admin.pw!==pw)return;
+    const saved=response.settings||{notices,restCapacity,regulations};
+    Object.assign(state.admin.data||{},saved);Object.assign(state.pub,saved);
+    ruleChallenges.reserve=null;ruleChallenges.consent=null;loadRuleChallenge('reserve');
+    store.set('gym.public',{notices:saved.notices});renderNotices(saved.notices);
+    markSettingsClean('서버 저장 완료 · 모든 사용자에게 반영됩니다.');el.noticeEditStatus.textContent='저장 완료';el.regEditStatus.textContent='저장 완료';toast('공지·규정·타이핑 문구를 저장했습니다.');
+  }catch(err){
+    if(state.view==='admin'&&state.admin.pw===pw){el.settingsError.textContent=err.message;markSettingsDirty();toast('설정을 저장하지 못했습니다. '+err.message,'error');}
+  }finally{
+    settingsSaving=false;el.panelSettings.querySelectorAll('input,textarea,select,button').forEach(node=>node.disabled=false);el.btnSaveSettings.textContent='설정 저장';el.btnSaveSettings.removeAttribute('aria-busy');refreshAddButtons();refreshRegulationNav();
+  }
 });
 
 el.btnDemoReset.addEventListener('click', () => armButton(el.btnDemoReset, '한 번 더 누르면 초기화', async () => {
