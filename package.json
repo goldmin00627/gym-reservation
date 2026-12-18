@@ -2,7 +2,10 @@
   "name": "naeson-gym-reservation",
   "private": true,
   "scripts": {
-    "test": "node tests/server.cjs && node tests/ui.cjs && node tests/board-media.cjs"
+    "test": "node tests/server.cjs && node tests/ui.cjs && node tests/board-media.cjs",
+    "test:student": "node tests/student-auth.cjs && node tests/student-auth-ui.cjs && node tests/student-card-storage.cjs",
+    "test:install": "node tests/app-install.cjs",
+    "test:release": "node tests/server.cjs && node tests/student-auth-ui.cjs && node tests/student-card-storage.cjs && node tests/app-install.cjs && node tests/board-media.cjs"
   },
   "devDependencies": {
     "jsdom": "31.0.1"

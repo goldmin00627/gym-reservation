@@ -2,7 +2,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const path = require('node:path');
-const source = ['Code.gs'].map(name => fs.readFileSync(path.join(__dirname, '../apps-script', name), 'utf8')).join('\n');
+const source = ['Code.gs','StudentAuth.gs'].map(name => fs.readFileSync(path.join(__dirname, '../apps-script', name), 'utf8')).join('\n');
 const documents = new Map();
 let version = 0;
 let uploads = 0;
@@ -78,24 +78,24 @@ function context(autoConfirm = true) {
   return c;
 }
 const a = context(), b = context();
-const request = {action:'reserve',ruleText:'예약한 장소만 이용하겠습니다.',date:'2026-11-20',place:'코트 1',type:'개인',members:[{id:'30101',name:'테스트'}],photo:'data:image/jpeg;base64,/9j/2Q==',thumb:'data:image/jpeg;base64,/9j/2Q==',agreePrivacy:true,agreePenalty:true};
+const request = {action:'reserve',ruleText:'예약한 장소만 이용하겠습니다.',date:'2026-11-20',place:'코트 1',type:'개인',members:[{id:'30101',name:'테스트'}],agreePrivacy:true,agreePenalty:true};
 assert.equal(a.route_({action:'login',password:'test-only-secret'}).ok,true);
 assert.equal(a.route_({action:'login',password:'1234'}).ok,false);
 assert.equal(a.route_({action:'__proto__'}).ok,false);
 const first = a.route_(request);
 assert.equal(first.ok,true,first.error);
-assert.equal(uploads,1);
+assert.equal(uploads,0);
 // A second server instance reads the same reservation.
 const publicView = b.route_({action:'public'});
 assert.equal(publicView.days.find(d=>d.date==='2026-11-20').occupancy['코트 1'].people,1);
 assert.equal(a.route_(request).ok,false);
-assert.equal(uploads,1,'duplicate must fail before uploading');
+assert.equal(uploads,0,'reservations never upload face images');
 for (let i=2;i<=4;i++) {
  const result = a.route_({...request,members:[{id:'3010'+i,name:'테스트'+i}]});
  assert.equal(result.ok,true,result.error);
 }
 assert.equal(a.route_({...request,members:[{id:'30105',name:'정원초과'}]}).ok,false);
-assert.equal(uploads,4);
+assert.equal(uploads,0);
 const holiday = a.route_({...request,date:'2026-12-25'});
 assert.equal(holiday.ok,false); assert.match(holiday.error,/성탄절/);
 assert.equal(a.route_({action:'saveSettings',password:'bad',restCapacity:10,notices:[]}).ok,false);
@@ -432,3 +432,30 @@ const off=raw({action:'setPopup',...annPw,id:en.id,popup:false});
 const keptOff=raw({...ep,expectedRevision:off.announcements[0].revision,expectedPauseVersion:'',popup:true,pause:false,imageAction:'keep'});assert.equal(keptOff.ok,true,keptOff.error);assert.equal(keptOff.announcements[0].popup,false);
 assert.deepEqual(raw({action:'public'}).regulations,originalRules);
 console.log('PASS editing announcement identity, original date, image keep/replace/remove, permissions, revision and required-mode transition');
+
+// Actual route entry: feature enabled rejects missing/forged/wrong identities,
+// while teacher/operator authentication and public reads remain independent.
+props.set('STUDENT_AUTH_ENABLED','true');
+props.delete('STUDENT_ID_COLLECTION_ALLOWED');
+assert.equal(raw({action:'studentSignup',school:'중',studentId:'30101',name:'가상학생',password:'virtual-password-2026',card:'data:image/png;base64,AA=='}).code,'STUDENT_ID_DISABLED');
+assert.equal(raw({action:'reserve',members:[{school:'중',id:'30101',name:'가상학생'}]}).code,'STUDENT_LOGIN_REQUIRED');
+assert.equal(raw({action:'public'}).ok,true);
+props.delete('STUDENT_AUTH_ENABLED');
+console.log('PASS actual route signup collection gate and reservation login gate; public read remains accessible');
+props.set('STUDENT_AUTH_ENABLED','true');
+const guarded=context(false);
+const originalIdentity=guarded.studentIdentityRequest_, originalRead=guarded.studentProfileRead_;
+guarded.studentIdentityRequest_=(method,p)=>{
+ if(method!=='lookup'||p.idToken!=='virtual-signed-token')throw new Error('invalid-token');
+ return {users:[{localId:'virtual-uid',email:'middle.30101@students.invalid'}]};
+};
+guarded.studentProfileRead_=()=>({uid:'virtual-uid',email:'middle.30101@students.invalid',school:'중',id:'30101',name:'테스트',state:'nameMatched'});
+const verifiedRequest={...request,members:[{school:'중',id:'30101',name:'테스트'}],studentToken:'virtual-signed-token'};
+const validGuard=guarded.route_({action:'studentMe',studentToken:'virtual-signed-token'});assert.equal(validGuard.ok,true,validGuard.error);
+assert.equal(guarded.route_({...verifiedRequest,studentToken:'forged'}).ok,false);
+assert.equal(guarded.route_({...verifiedRequest,members:[{school:'中',id:'30101',name:'테스트'}]}).code,'STUDENT_ACCOUNT_MISMATCH');
+assert.equal(guarded.route_({...verifiedRequest,members:[{school:'중',id:'30102',name:'테스트'}]}).code,'STUDENT_ACCOUNT_MISMATCH');
+// A validated identity progresses into the unchanged reservation validators.
+const passGuard=guarded.route_({...verifiedRequest,date:'not-a-date'});assert.equal(passGuard.ok,false);assert(!['STUDENT_LOGIN_REQUIRED','STUDENT_ACCOUNT_MISMATCH','STUDENT_AUTH_FAILED'].includes(passGuard.code));
+props.delete('STUDENT_AUTH_ENABLED');
+console.log('PASS actual route validates provider identity/profile and rejects token/representative spoofing before legacy booking validation');

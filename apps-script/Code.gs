@@ -114,6 +114,7 @@ function route_(p) {
     const publicRead = p && p.action === 'public';
     if (!publicRead) { lock.waitLock(30000); lockHeld = true; }
     const handlers = {
+      studentRecheck:studentRecheck_, studentChangeNumber:studentChangeNumber_, studentSignup:studentSignup_, studentLogin:studentLogin_, studentMe:studentMe_, studentAuthConfig:()=>({ok:true,...studentAuthConfig_()}),
       ruleChallenge: handleRuleChallenge_, teamStatus: handleTeamStatus_, teamConsent: handleTeamConsent_, public: handlePublic_, checkBan: handleCheckBan_, reserve: handleReserve_,
       lookup: handleLookup_, cancel: handleCancel_, updateMembers: handleUpdateMembers_,
       login: handleLogin_, admin: handleAdmin_, adminCancel: handleAdminCancel_, inspection: handleInspection_,
@@ -122,7 +123,7 @@ function route_(p) {
     const fn = handlers[p && p.action];
     if (!Object.prototype.hasOwnProperty.call(handlers, p && p.action)) throw new Error('알 수 없는 요청입니다.');
     if (publicRead) storeRequest_ = { tables: {}, dirty: {}, revision: null };
-    else if (p.action !== 'login') beginStore_(); // Password checks do not need Firestore.
+    else if (p.action !== 'login' && !['studentRecheck','studentSignup','studentLogin','studentMe','studentAuthConfig'].includes(p.action)) beginStore_(); // Password checks do not need Firestore.
     const result = fn(p);
     if (storeRequest_) commitStore_();
     return result;
@@ -319,6 +320,7 @@ function checkBans_(members, date) {
 
 /* ---------- 학생: 예약 ---------- */
 function handleReserve_(p) {
+  guardStudent_(p,p.members && p.members[0]);
   ensureOpen_(p);
   checkRule_(p.ruleText, p.ruleChallenge, 'reserve');
   const target = String(p.date || '');
@@ -327,11 +329,11 @@ function handleReserve_(p) {
   if (PLACES.indexOf(p.place) < 0) throw new Error('예약할 장소를 선택하세요.');
   const members = validateMembers_(p.type, p.members, p.place);
   if (p.agreePrivacy !== true || p.agreePenalty !== true) throw new Error('동의 항목에 모두 체크해야 예약할 수 있습니다.');
-  if (!p.photo || !p.thumb) throw new Error('대표 학생 얼굴 사진을 촬영하세요.');
-  const thumb = checkImage_(p.thumb, 45000, '썸네일');
+  // Identity is checked by guardStudent_; reservations never collect a face image.
+  const thumb = '';
   checkBans_(members, target);
 
-  // 사진 업로드는 잠금 밖에서 (동시 접속 대기 최소화) — 예약이 거절되면 지움
+  // New reservations leave legacy photo columns empty; existing history remains readable.
   let photo = null;
   try {
     return withLock_(function () {
@@ -347,14 +349,13 @@ function handleReserve_(p) {
       const err = placeError_(p.place, p.type, members.length, occupancy_(active), readSettings_().restCapacity);
       if (err) throw new Error(err);
 
-      photo = savePhoto_(p.photo, target, members[0]);
       const code = newCode_(all, target, p.place === VOLLEY);
       const created = stamp_();
       const team = p.type === '단체' ? { code: Utilities.getUuid().replace(/-/g, '').slice(0, 12).toUpperCase(), expiresAt: Date.now() + TEAM_TTL_MS, approvals: [studentIdentity_(members[0])], createdAt: Date.now() } : null;
       const status = team ? '동의 대기' : '예약';
       appendText_(sheet_(CONFIG.SHEET_RESERVE, HEADERS.reserve), [
         code, target, created, p.place, p.type, members.length, members[0].id, safe_(members[0].name), safe_(othersText_(members)),
-        status, '', '', photo.url, photo.id, thumb, members[0].school, team ? JSON.stringify(team) : ''
+        status, '', '', '', '', thumb, members[0].school, team ? JSON.stringify(team) : ''
       ]);
       return { ok: true, reservation: { key: target + '#' + code, code: code, createdAt: created, date: target, place: p.place, type: p.type, members: members, status: status, updatedAt: '', teamCode: team ? team.code : '', approvedCount: team ? 1 : members.length, expiresAt: team ? team.expiresAt : 0 } };
     });
@@ -407,6 +408,7 @@ function teamMember_(p) {
   if (!/^[A-F0-9]{12}$/.test(code)) throw new Error('팀 예약 코드 12자리를 확인하세요.');
   const r = readReservations_(false).find(function(x) { return x.team && x.team.code === code; });
   const who = { school: schoolOf_(p.school), id: String(p.studentId || '').trim(), name: String(p.name || '').trim() };
+  guardStudent_(p,who);
   if (!r || !r.members.some(function(m) { return sameStudent_(m, who) && m.name === who.name; })) throw new Error('코드와 팀원 정보가 일치하지 않습니다.');
   return { r: r, who: who };
 }
@@ -461,16 +463,6 @@ function checkImage_(dataUrl, maxChars, label) {
   return s;
 }
 
-function savePhoto_(dataUrl, date, rep) {
-  const s = checkImage_(dataUrl, 3 * 1024 * 1024, '사진');
-  const bytes = Utilities.base64Decode(s.split(',')[1]);
-  if ((bytes[0] & 255) !== 255 || (bytes[1] & 255) !== 216) throw new Error('JPEG 사진을 다시 촬영하세요.');
-  const fileName = date.replace(/-/g, '') + '_' + schoolOf_(rep.school) + '_' + rep.id + '_' + rep.name.replace(/[\\/:*?"<>|]/g, '') + '_' + Utilities.formatDate(new Date(), CONFIG.TIMEZONE, 'HHmmss') + '.jpg';
-  // 파일은 비공개로 저장됩니다 (스프레드시트 소유자만 열람 가능)
-  const file = photoFolder_().createFile(Utilities.newBlob(bytes, 'image/jpeg', fileName));
-  return { id: file.getId(), url: file.getUrl() };
-}
-
 function photoFolder_() {
   return DriveApp.getFolderById('1p_ZujlcdwI_xyzIU75RxX74HXuqpfsS6');
 }
@@ -484,6 +476,7 @@ function credentials_(p) {
   const id = String(p.studentId || '').trim(), name = String(p.name || '').trim(), code = normCode_(p.code);
   if (!/^\d{5}$/.test(id) || !name) throw new Error('학번 5자리와 이름을 입력하세요.');
   if (!/^\d{2,3}$/.test(code)) throw new Error('예약번호를 입력하세요.');
+  guardStudent_(p,{school:schoolOf_(p.school),id,name});
   return { school: schoolOf_(p.school), id: id, name: name, code: code };
 }
 const isMine_ = function (r, c) { return r.code === c.code && r.members.some(function (m) { return sameStudent_(m, c) && m.name === c.name; }); };
@@ -513,7 +506,7 @@ function handleCancel_(p) {
   });
 }
 
-// 단체 인원 수정 (대표 학생은 바꿀 수 없음 — 사진이 대표 얼굴이므로)
+// 단체 인원 수정 (대표 학생은 바꿀 수 없음)
 function handleUpdateMembers_(p) {
   ensureOpen_(p);
   return withLock_(function () {

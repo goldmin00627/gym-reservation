@@ -1,0 +1,58 @@
+/* Shared visual system. Keep court diagrams spatial and status colours meaningful. */
+:root{--brand:37 99 235;--brandsoft:239 246 255;--bg:245 247 249;--mute:100 116 139;--radius-small:8px;--radius-control:12px;--radius-card:20px}
+body{background-image:none;line-height:1.65}
+.app-shell{max-width:1120px!important}.app-shell>header{border:0;padding-top:24px;padding-bottom:24px;gap:12px;text-align:left}
+#schoolName{color:rgb(var(--sub));font-size:12px;font-weight:600;line-height:1.5}#pageTitle{font-size:26px;line-height:1.3;letter-spacing:-.7px}
+#btnNav,#btnLock,#studentAccountButton{border:1px solid rgb(var(--line));border-radius:var(--radius-control);background:rgb(var(--card));color:rgb(var(--sub));box-shadow:none}
+#btnNav svg,#navDrawer [data-nav-page] svg{width:21px;height:21px;flex-shrink:0}
+#viewStudent>section,#reserveForm,#viewAdmin>section,#viewOperator>section,#consentPage,#rulesPage,#newsPage{border:1px solid rgb(var(--line));box-shadow:none;border-radius:var(--radius-card);text-align:left}
+#viewStudent>section,#reserveForm,#consentPage,#rulesPage,#newsPage{padding:24px}
+#viewStudent>section[aria-labelledby=noticeTitle]{background:rgb(var(--card));color:rgb(var(--ink))}
+#viewStudent>section[aria-labelledby=noticeTitle]>div>svg{color:rgb(var(--sub));width:20px;height:20px}
+#noticeTitle,#lookupTitle{font-size:18px;line-height:1.45;font-weight:700}
+#noticeList{font-size:14px;line-height:1.75;color:rgb(var(--sub));gap:12px}#noticeList li{align-items:flex-start;font-size:14px;font-weight:400;line-height:1.75}
+#noticeList li>svg{color:rgb(var(--sub));flex-shrink:0;margin-top:3px}
+#newsBanner{border:1px solid rgb(var(--line));background:rgb(var(--card));color:rgb(var(--ink));border-radius:var(--radius-control)}
+#reserveTitle{font-size:28px;line-height:1.35;letter-spacing:-.7px}#reserveForm{margin-top:0!important;min-width:0}
+#reserveForm h3{font-size:16px;line-height:1.5;margin-top:32px;font-weight:700}#reserveForm h3>span{background:rgb(var(--field));color:rgb(var(--sub));font-weight:600}
+#openRule,#reserveHint{font-size:13px;color:rgb(var(--sub));line-height:1.7}
+#typeNote{background:rgb(var(--field));color:rgb(var(--sub));font-weight:400;font-size:14px;border-radius:var(--radius-control)}
+#reserveForm [role=radiogroup]{border-radius:var(--radius-control)}#reserveForm [data-type]{border-radius:var(--radius-small);font-weight:600;box-shadow:none}
+#reserveForm [data-type][aria-checked=true]{border:1px solid rgb(var(--line));color:rgb(var(--ink))}
+.field{height:50px;border:1px solid rgb(var(--line));border-radius:var(--radius-control);background:rgb(var(--field));font-weight:400;padding:0 14px}
+.field::placeholder{font-weight:400;color:rgb(var(--mute))}.field:focus{border-color:rgb(var(--brand));box-shadow:0 0 0 3px rgb(var(--brand) / .12)}textarea.field{padding:12px 14px}
+#memberRows .member-row{border:1px solid rgb(var(--line));border-radius:var(--radius-control);box-shadow:none}
+#btnAddMember{color:rgb(var(--sub));border-width:1px;border-radius:var(--radius-control);font-weight:600}
+#dateChips button{border-radius:var(--radius-control);box-shadow:none;border:1px solid rgb(var(--line));min-height:78px}
+#dateChips button[aria-pressed=true]{border-color:rgb(var(--ink));background:rgb(var(--ink));color:rgb(var(--card))}#dateChips button[aria-pressed=true]>span{color:inherit}
+#dateChips button:not([aria-pressed=true])>span:last-child{color:rgb(var(--sub));font-weight:400}#dateChips button.closed>span:last-child{color:rgb(var(--bad))}
+.court-lines,.venue-card{border-radius:var(--radius-control);box-shadow:none}
+.court-lines.is-selected{background:rgb(var(--brandsoft));color:rgb(var(--ink));outline:2px solid rgb(var(--brand));outline-offset:-2px}.court-lines.is-selected>span{color:rgb(var(--ink))}
+.court-lines.is-selected::before,.court-lines.is-selected::after{border-color:rgb(var(--brand) / .3)}
+#placeMap .venue-card{background:rgb(var(--card));border:1px solid rgb(var(--line));text-align:left}
+#placeMap .venue-card>span:first-child{background:rgb(var(--field));color:rgb(var(--sub));border-radius:var(--radius-small)}
+#placeMap .venue-card>span:last-child>span:first-child{color:rgb(var(--ink));font-size:22px}#placeMap .court-lines:not(.is-selected)>span:nth-child(2){color:rgb(var(--ink));font-size:24px}
+#btnReserve,#btnInspectSave,#settingsSaveBar button[type=submit],#btnTeamConsent,#newsSave{border-radius:var(--radius-control);min-height:50px;height:auto;padding:14px 16px;background:rgb(37 99 235);color:white;font-size:16px;font-weight:650;line-height:1.5;box-shadow:none}
+#btnReserve:disabled,#btnInspectSave:disabled,#btnTeamConsent:disabled,#newsSave:disabled{background:rgb(var(--line));color:rgb(var(--sub));opacity:1}
+#lookupForm button{height:50px;border:1px solid rgb(var(--line));border-radius:var(--radius-control);background:rgb(var(--field));color:rgb(var(--ink));font-size:15px;font-weight:600}
+#integratedReservationLayout{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:20px;margin-top:20px;align-items:start}
+#integratedSummary{background:rgb(var(--card));border:1px solid rgb(var(--line));border-radius:var(--radius-card);padding:24px;position:sticky;top:24px;overflow:hidden;text-align:left}#integratedSummary[hidden]{display:none}
+#integratedSummary h2{font-size:18px;font-weight:700;line-height:1.45;margin:0 0 16px;letter-spacing:-.4px}#integratedSummary dl{display:grid;gap:16px}
+#integratedSummary dl>div{display:grid;gap:2px}#integratedSummary dt{font-size:12px;color:rgb(var(--sub))}#integratedSummary dd{margin:0;font-size:15px;font-weight:600;text-align:left;overflow-wrap:anywhere}
+#integratedSummary ol{list-style:none;display:grid;gap:10px;margin:20px 0 0;padding-top:20px;border-top:1px solid rgb(var(--line));font-size:13px;color:rgb(var(--sub))}
+#integratedSummary li{display:flex;align-items:center;gap:10px}.summary-step-mark{display:grid;place-items:center;width:22px;height:22px;flex-shrink:0;border:1px solid rgb(var(--line));border-radius:50%;font-size:11px;font-weight:600}
+#integratedSummary li[data-done=true] .summary-step-mark{background:rgb(var(--goodsoft));color:rgb(var(--good));border-color:transparent}#integratedSummary>p{font-size:12px;color:rgb(var(--sub));margin:20px 0 0;line-height:1.75}
+#viewAdmin [role=tablist]{background:rgb(var(--field));border:1px solid rgb(var(--line));border-radius:var(--radius-control);padding:4px}#viewAdmin [role=tab]{color:rgb(var(--sub));border-radius:var(--radius-small);font-size:14px}
+#viewAdmin [role=tab][aria-selected=true]{background:rgb(var(--card));color:rgb(var(--ink));box-shadow:none}
+#viewAdmin table th{background:rgb(var(--field));color:rgb(var(--sub));padding:12px;font-size:13px;font-weight:600;text-align:left}#viewAdmin table td{padding:14px 12px;border-bottom:1px solid rgb(var(--line));vertical-align:top}
+#viewAdmin h2,#viewAdmin h3{letter-spacing:-.4px;text-align:left}#panelInspect,#panelBans,#panelSettings{border-top:1px solid rgb(var(--line));padding-top:24px}#regulationRows>article{border-radius:var(--radius-control)}
+#navDrawer [data-nav-page]{display:flex;align-items:center;gap:12px;background:transparent;color:rgb(var(--ink));font-size:15px;font-weight:500;border-radius:var(--radius-control);text-align:left}#navDrawer [data-nav-page]:hover{background:rgb(var(--field))}
+#navDrawer a>span:first-child{background:rgb(var(--field));color:rgb(var(--sub))}
+.nb-row{padding:20px 0;gap:8px}.nb-row:first-of-type,.nb-detail{border-top:1px solid rgb(var(--line))}.nb-row-title{font-size:17px;font-weight:600;line-height:1.6}.nb-badge{background:rgb(var(--field));color:rgb(var(--sub));font-weight:600;border-radius:var(--radius-small)}
+.nb-title{font-size:24px;font-weight:700;line-height:1.5}.nb-button{border-radius:var(--radius-control);font-size:14px;font-weight:600}
+.site-footer{background:transparent;color:rgb(var(--sub));text-align:left;border-top:1px solid rgb(var(--line));border-radius:0;padding:24px 0;max-width:none;margin-top:32px;font-size:12px;line-height:1.8}
+@media(max-width:900px){#integratedReservationLayout{grid-template-columns:minmax(0,1fr)}#integratedSummary{position:static}#integratedSummary dl{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}#integratedSummary ol{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:639px){.app-shell{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}.app-shell>header{gap:10px;padding-top:20px;padding-bottom:20px}#pageTitle{font-size:22px}#schoolName{font-size:11px}.app-shell>header>div:last-child{gap:6px}#viewStudent>section,#reserveForm,#consentPage,#rulesPage,#newsPage,#integratedSummary{padding:20px}#reserveTitle{font-size:26px}#noticeList{grid-template-columns:1fr}#integratedSummary ol{gap:12px 8px}}
+@media(max-width:359px){.app-shell{padding-left:12px;padding-right:12px}#pageTitle{font-size:20px}.app-shell>header{gap:8px}.app-shell>header>div:last-child{gap:4px}#viewStudent>section,#reserveForm,#consentPage,#rulesPage,#newsPage,#integratedSummary{padding:16px}#integratedSummary dl{grid-template-columns:1fr}#integratedSummary ol{grid-template-columns:1fr}}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--brand:59 130 246;--brandsoft:29 44 68;--bg:16 17 19;--mute:157 167 181}}
+:root[data-theme=dark]{--brand:59 130 246;--brandsoft:29 44 68;--bg:16 17 19;--mute:157 167 181}

@@ -1,0 +1,28 @@
+const {JSDOM,VirtualConsole}=require('jsdom'),fs=require('fs'),assert=require('node:assert/strict');
+const errors=[],vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e.message));
+const path=process.argv[2]||'/mnt/data/Gym_UI_Refined_Preview.html';const html=fs.readFileSync(path,'utf8');
+assert(!/<script[^>]+src=/i.test(html));assert(!/<link[^>]+rel="stylesheet"/i.test(html));
+assert(!html.includes('AKfycbxO_'),'no production endpoint');
+const dom=new JSDOM(html,{runScripts:'dangerously',url:'https://preview.test/',virtualConsole:vc,beforeParse(w){w.scrollTo=()=>{};w.setInterval=()=>0;}});
+(async()=>{
+ for(let i=0;i<10;i++)await new Promise(resolve=>setImmediate(resolve));
+ const w=dom.window,$=s=>w.document.querySelector(s);
+ assert.deepEqual(errors,[]);assert.equal(w.__GYM_UI_PREVIEW__,true);
+ assert($('#studentAccountPanel'));assert(!$('#installBanner'));assert(!$('#integratedSubmit'));
+ assert.equal($('#integratedReservationLayout').querySelectorAll('button[type=submit]').length,1);
+ assert.equal(w.eval('state.pub.announcements.length'),2);assert.equal($('#dateChips').children.length,5);
+ assert.equal($('#integratedSummary').hidden,false);assert.equal($('#integratedSummary').querySelectorAll('li').length,5);
+ $('#studentAccountButton').click();assert.equal($('#studentAccountPanel').open,true);
+ $('[data-account-go-signup]').click();assert($('[name=card]').disabled);assert($('[data-account-signup-submit]').disabled);
+ $('[data-account-close]').click();assert.equal($('#studentAccountPanel').open,false);
+ w.eval("navigateStudent('news')");assert.equal($('#newsList').querySelectorAll('.nb-row').length,2);
+ $('#newsList .nb-row').click();assert($('.nb-navigation'));assert(!$('#newsList').textContent.includes('작성자'));assert(!$('#newsList').textContent.includes('조회수'));
+ w.eval("navigateStudent('reserve');state.place='코트 1';renderMembers()");
+ for(let i=0;i<4;i++)await new Promise(resolve=>setImmediate(resolve));
+ assert.match($('[data-summary=place]').textContent,/코트 1/);
+ $('#reserveRule').value='틀린 문장';$('#reserveRule').dispatchEvent(new w.Event('input',{bubbles:true}));
+ assert.equal($('[data-summary-steps]').lastChild.dataset.done,'false');
+ $('#reserveRule').value=w.eval('ruleChallenges.reserve.text');$('#reserveRule').dispatchEvent(new w.Event('input',{bubbles:true}));
+ assert.equal($('[data-summary-steps]').lastChild.dataset.done,'true');assert.deepEqual(errors,[]);
+ dom.window.close();console.log('PASS actual-source offline preview: virtual dates/notices, single booking submit, summary follows selection and exact rule, dialog switching, card upload disabled; no external dependencies/live endpoint (DOM only)');
+})().catch(e=>{dom.window.close();throw e});

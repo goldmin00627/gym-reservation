@@ -1,0 +1,30 @@
+/* A single, focused account dialog. All selectors scoped to account UI. */
+#studentAccountButton{width:44px;height:44px;flex:0 0 44px;display:grid;place-items:center;border-radius:var(--radius-control,12px);background:rgb(var(--card));color:rgb(var(--sub))}
+#studentAccountButton svg{width:23px;height:23px}
+#studentAccountPanel{position:fixed;inset:0;margin:auto;width:calc(100% - 32px);max-width:400px;max-height:calc(100dvh - 32px);overflow:auto;border:1px solid rgb(var(--line));border-radius:var(--radius-card,20px);padding:28px;background:rgb(var(--card));color:rgb(var(--ink));box-shadow:0 16px 48px #0002;text-align:left}
+#studentAccountPanel:not([open]){display:none}#studentAccountPanel::backdrop{background:#0b142970;backdrop-filter:blur(3px)}
+#studentAccountPanel [hidden]{display:none!important}
+#studentAccountPanel .account-header{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:6px}
+#studentAccountPanel h2{font-size:25px;letter-spacing:-.7px;font-weight:750}
+#studentAccountPanel [data-account-close]{width:44px;height:44px;font-size:28px;line-height:1;border-radius:12px;color:rgb(var(--sub))}
+#studentAccountPanel .account-status{font-size:13px;color:rgb(var(--mute));margin-bottom:20px;line-height:1.6}
+#studentAccountPanel .account-form{display:grid;gap:16px;padding:0;border:0;min-width:0}
+#studentAccountPanel label{display:block;font-size:14px;font-weight:600}
+#studentAccountPanel input:not([type=checkbox]),#studentAccountPanel select{display:block;width:100%;min-width:0;margin-top:7px;height:48px;padding:0 13px;border:1px solid rgb(var(--line));border-radius:var(--radius-control,12px);background:rgb(var(--field));color:rgb(var(--ink));font-size:16px;font-weight:400}
+#studentAccountPanel input::placeholder{color:rgb(var(--mute));font-size:14px}
+#studentAccountPanel select{width:112px;height:38px;margin:0;font-size:14px}
+#studentAccountPanel .account-school{display:flex;align-items:center;gap:14px;color:rgb(var(--sub));font-size:13px}
+#studentAccountPanel input[type=file]{height:auto;min-height:48px;padding:12px;font-size:13px}
+#studentAccountPanel .account-primary{width:100%;min-height:48px;margin-top:4px;border-radius:var(--radius-control,12px);background:rgb(37 99 235);color:white;font-weight:700;font-size:15px}
+#studentAccountPanel .account-primary:disabled{opacity:.45}
+#studentAccountPanel .account-switch{display:flex;justify-content:flex-start;align-items:center;flex-wrap:wrap;gap:4px;font-size:12px;color:rgb(var(--mute));font-weight:400;margin-top:2px}
+#studentAccountPanel .account-switch button{min-height:44px;padding:6px;color:rgb(var(--brand));font-size:13px;font-weight:650;background:transparent}
+#studentAccountPanel .account-note{font-size:12px;color:rgb(var(--mute));line-height:1.7}
+#studentAccountPanel .account-consent{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.6;color:rgb(var(--sub))}
+#studentAccountPanel .account-consent input{margin-top:3px;accent-color:rgb(var(--brand))}
+#studentAccountPanel .account-message{font-size:13px;line-height:1.7;margin-top:12px;color:rgb(var(--sub))}
+@media(max-width:380px){#studentAccountPanel{padding:20px}.app-shell>header{gap:8px}}
+
+.profile-info{display:grid;grid-template-columns:5em 1fr;gap:12px;padding:18px;background:rgb(var(--field));border-radius:12px;margin-bottom:20px;font-size:15px}
+.profile-info dt{color:rgb(var(--sub))}.profile-info dd{font-weight:650;overflow-wrap:anywhere}
+#studentAccountPanel [data-account-logout]{background:transparent;color:rgb(var(--sub));font-size:14px}

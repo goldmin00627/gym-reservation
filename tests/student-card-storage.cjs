@@ -1,0 +1,10 @@
+const fs=require('fs'),vm=require('vm'),assert=require('node:assert/strict');
+const props=new Map([['STUDENT_AUTH_ENABLED','true'],['STUDENT_ID_COLLECTION_ALLOWED','true']]);const writes=[],trashed=[];
+const c=vm.createContext({console,Date,PropertiesService:{getScriptProperties:()=>({getProperty:k=>props.get(k)})},Utilities:{base64Decode:s=>Array.from(Buffer.from(s,'base64')),newBlob:(bytes,mime,name)=>({bytes,mime,name}),formatDate:()=> '20261218_120000'},DriveApp:{getFolderById(id){assert.equal(id,'1p_ZujlcdwI_xyzIU75RxX74HXuqpfsS6','exactly the existing photo folder');return {createFile(blob){writes.push(blob);return {getId:()=> 'virtual-file-1'}}}},getFileById:id=>({setTrashed(value){assert.equal(value,true);trashed.push(id)}})}});
+vm.runInContext(fs.readFileSync('apps-script/Code.gs','utf8')+'\n'+fs.readFileSync('apps-script/StudentAuth.gs','utf8'),c);
+const card='data:image/png;base64,'+fs.readFileSync('tests/fixtures/virtual-match.png').toString('base64');
+props.set('STUDENT_ID_COLLECTION_ALLOWED','false');assert.throws(()=>c.studentSaveCard_(card,'virtual-uid'),e=>e.code==='STUDENT_ID_DISABLED');assert.equal(writes.length,0);
+props.set('STUDENT_ID_COLLECTION_ALLOWED','true');const saved=c.studentSaveCard_(card,'virtual-uid');assert.equal(saved.id,'virtual-file-1');assert.equal(writes[0].mime,'image/png');assert.match(writes[0].name,/^student-id_virtual-uid_.*\.png$/);
+assert.throws(()=>c.studentSaveCard_('data:image/png;base64,AA==','virtual-uid'),e=>e.code==='CARD_INVALID');assert.equal(writes.length,1);
+c.studentDeleteCard_(saved.id);assert.deepEqual(trashed,['virtual-file-1']);
+console.log('PASS disabled storage performs zero writes; virtual PNG saved via original photoFolder_, stable UID filename, invalid bytes rejected, failure-cleanup adapter trashes only new file (mock Drive)');

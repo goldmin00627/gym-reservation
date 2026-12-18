@@ -1,0 +1,39 @@
+<dialog id="studentAccountPanel" aria-labelledby="studentAccountTitle">
+  <div class="account-header"><h2 id="studentAccountTitle">로그인</h2><button type="button" data-account-close aria-label="계정 창 닫기">×</button></div>
+  <p data-account-status role="status" class="account-status"></p>
+  <div data-account-forms>
+    <form data-account-form="login" class="account-form">
+      <label class="account-school">학교급<select name="school"><option value="중">중학교</option><option value="고">고등학교</option></select></label>
+      <label>이름<input name="name" maxlength="50" autocomplete="name" placeholder="이름을 입력하세요" required></label>
+      <label>학번<input name="studentId" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="username" placeholder="학번 5자리" required></label>
+      <label>비밀번호<input name="password" type="password" minlength="12" maxlength="128" autocomplete="current-password" placeholder="비밀번호를 입력하세요" required></label>
+      <button data-account-login-submit type="submit" class="account-primary">로그인</button>
+      <p class="account-switch">회원가입 안하셨나요? <button data-account-go-signup type="button">회원가입하기</button></p>
+    </form>
+    <form data-account-form="signup" class="account-form" hidden>
+      <label class="account-school">학교급<select name="school"><option value="중">중학교</option><option value="고">고등학교</option></select></label>
+      <label>이름<input name="name" maxlength="50" autocomplete="name" placeholder="이름을 입력하세요" required></label>
+      <label>학번<input name="studentId" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" autocomplete="username" placeholder="학번 5자리" required></label>
+      <label>비밀번호<input name="password" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="12자 이상 입력하세요" required></label>
+      <label>학생증<input name="card" type="file" accept="image/jpeg,image/png" disabled required></label>
+      <p class="account-note">가입 때 학생증 이름만 확인하고, 확인된 사진은 기존 사진 폴더에 한 번 저장합니다. 현재 실제 제출·저장은 비활성 상태입니다.</p>
+      <label class="account-consent"><input name="consent" type="checkbox" required> 학생증 이름 확인 및 사진 저장 안내에 동의합니다.</label>
+      <button data-account-signup-submit type="submit" class="account-primary" disabled>가입하고 로그인</button>
+      <p class="account-switch">이미 가입하셨나요? <button data-account-go-login type="button">로그인하기</button></p>
+    </form>
+  </div>
+  <section data-profile hidden>
+    <dl class="profile-info"><dt>이름</dt><dd data-my-name></dd><dt>학교급</dt><dd data-my-school></dd><dt>학번</dt><dd data-my-number></dd></dl>
+    <form class="account-form" data-verify>
+      <label>현재 비밀번호<input name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="정보 수정 전 비밀번호 확인"></label>
+      <button type="submit" class="account-primary">비밀번호 확인 후 수정</button>
+    </form>
+    <form class="account-form" data-edit hidden>
+      <label>새 학번<input name="newId" inputmode="numeric" maxlength="5" pattern="[0-9]{5}" placeholder="새 학번 5자리" required></label>
+      <p class="account-note">변경 후 새 학번으로 로그인하세요. 지난 예약 기록은 이전 학번에 남습니다.</p>
+      <button class="account-primary" type="submit">학번 변경 저장</button>
+    </form>
+  </section>
+  <button data-account-logout type="button" class="account-primary" hidden>로그아웃</button>
+  <p data-account-message role="status" class="account-message"></p>
+</dialog>
